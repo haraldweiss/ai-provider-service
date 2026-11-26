@@ -143,6 +143,16 @@ zur leeren Antwort, sondern als Upstream-Fehler behandelt (Fallback greift).
 Auch Free-Inferenz braucht einen gültigen OpenRouter-Key: Nutzer ohne eigenen
 Key verwenden den konfigurierten Server-Key, keine anonyme Inferenz.
 
+**Dokumentationsreview (2026-11-26):** Der heutige Quickstart-Alert ergänzt
+einen Hinweis für Anthropic-SDK-/Claude-Code-Clients: Sie hängen selbst
+`/v1/messages` an und brauchen deshalb `https://openrouter.ai/api` als Basis
+([Integrationsanleitung](https://openrouter.ai/docs/cookbook/coding-agents/claude-code-integration)).
+Unser OpenRouter-Adapter verwendet das **OpenAI-SDK** und behält
+`OPENROUTER_BASE_URL=https://openrouter.ai/api/v1`; daraus entsteht korrekt
+`/api/v1/chat/completions`. Der Hinweis gilt auch beim Aufruf von Claude-Modellen
+nur für das verwendete Client-Protokoll, nicht für die Modellfamilie.
+Keine Runtime-/Env-Änderung und kein Rebuild erforderlich.
+
 Die Image-API bietet neuerdings `response_format=url`; `b64_json` bleibt der
 Default. Unser Bridge-Endpoint fordert keine URLs an und liefert weiterhin
 Data-URIs. Der Reasoning-Formatname `google-vertex-responses-v1` wurde in

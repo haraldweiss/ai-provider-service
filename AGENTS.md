@@ -173,6 +173,10 @@ All provider clients must send app identification headers where the provider sup
 2. **Cline** (`providers/cline.py`): Sends `HTTP-Referer` and `X-Title` for app attribution, plus an optional unique `X-Task-ID` on chat requests.
    Cline also sends `X-Response-Format: openai`, required by the current API for standard non-streaming OpenAI response shape, including ClinePass.
 3. **OpenRouter** (`providers/openrouter.py`): Should include `HTTP-Referer`, `X-OpenRouter-Title`, and `X-OpenRouter-Categories` for app attribution. Categories must be one of OpenRouter's documented marketplace values (`cli-agent`, `general-chat`, `cloud-agent`, `programming-app`, …) — unknown values are dropped without an error, so an invented value silently disables the categorization (the old `ai-gateway` did exactly that).
+   Keep `OPENROUTER_BASE_URL=https://openrouter.ai/api/v1` for this OpenAI-SDK
+   adapter, including Claude models. The 2026-11-26 documentation alert's
+   `https://openrouter.ai/api` base applies to Anthropic-compatible clients,
+   which append `/v1/messages` themselves; it is not an OpenAI-SDK migration.
 4. **OpenAI** (`providers/openai_client.py`): May include `X-Client-Request-Id` for request tracking (optional).
 
 **Console docs scraper (2026-11-12):** Canonical sources are
@@ -373,6 +377,35 @@ If a sibling repo is touched in the same session (`wolfini_de_web`, `KI-Usage-Tr
 ---
 
 ## 7. Handoff zone
+
+### 2026-11-26 — OpenRouter documentation alert: SDK-specific base URL
+
+- Reviewed the 00:17 UTC documentation alert (`openrouter-client`, +1/-0):
+  the added note says Anthropic SDK / Claude Code clients append
+  `/v1/messages` and must use `https://openrouter.ai/api` without `/v1`.
+  Cross-checked the public OpenRouter authentication and Claude Code guides.
+- No runtime adjustment needed: `providers/openrouter.py` constructs an
+  OpenAI SDK client and uses `chat.completions.create`, so its existing
+  `https://openrouter.ai/api/v1` base produces `/api/v1/chat/completions`.
+  This also applies when selecting an Anthropic model through OpenRouter.
+  Documented the distinction in §3.12 and README.
+- Also reviewed today's 02:00 UTC catalog notification: four Mistral `:batch`
+  additions, one TNG model addition, four Unbiased removals and 16 changed
+  entries. The existing endpoint-scoped discovery handles catalog changes;
+  batch-only models remain excluded from the chat catalog. No routing change
+  was indicated by this alert.
+- Verified: **130 passed** across OpenRouter provider, response metadata,
+  provider docs/host monitor, OpenRouter monitor and image/video API suites.
+  A real OpenAI SDK with a synthetic HTTP transport confirmed the exact chat
+  path, Bearer auth and app attribution without network or real credentials.
+  Production base URL is `https://openrouter.ai/api/v1`; container healthy,
+  `RestartCount=0`, local `/health` HTTP 200. No paid/live inference probe,
+  configuration change, image rebuild or container recreation performed.
+- `skill_manage view` is unavailable in this Codex environment; used the
+  supplied skill catalog and project `ai-provider-workflow` skill.
+- Sources: https://openrouter.ai/docs/quickstart.md,
+  https://openrouter.ai/docs/api_reference/authentication.md,
+  https://openrouter.ai/docs/cookbook/coding-agents/claude-code-integration.md.
 
 ### 2026-11-24 (2) — OpenRouter + OpenCode implementation review
 
