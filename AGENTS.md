@@ -42,7 +42,7 @@ If `user.email` is unset, empty, or contains `@anthropic` / `@example.com` — *
 - `fernet_key` is set via env var `FERNET_KEY` — never hardcode
 
 ### 3.2 SQLite path is set by the container env, not hardcoded
-- Live DB is `/app/data/storage.db` inside the `ai-provider` container (Docker volume `bewerbungen_data`); host copy/backup at `/opt/ai-provider-data/storage.db`.
+- Live DB is `/app/data/storage.db` inside `ai-provider`, backed by the host bind mount `/opt/ai-provider-data` → `/app/data` (effective Compose runtime verified 2026-12-01).
 - Never reference a hardcoded path — use config from env or `app.config`.
 
 ### 3.3 HTTP calls to Ollama Macs go through reverse-SSH tunnels
@@ -362,7 +362,7 @@ If a sibling repo is touched in the same session (`wolfini_de_web`, `KI-Usage-Tr
 | Config / env | `/etc/ai-provider/ai-provider.env` (root-owned) |
 | Logs | `docker logs ai-provider` (no `/var/log/ai-provider`; `journalctl -u ai-provider-bridge`/`openai-proxy` for the helpers) |
 | Restart | `cd /opt/ai-provider-service && sudo docker compose up -d --force-recreate ai-provider` after building the SHA-tagged image. `sudo` is required because `/etc/ai-provider/ai-provider.env` is root-owned/600. Plain `docker restart ai-provider` does **not** reread env changes. |
-| DB | SQLite in Docker volume `bewerbungen_data` → `/app/data/storage.db`; host copy/backup at `/opt/ai-provider-data/storage.db` |
+| DB | SQLite `/app/data/storage.db`, backed by host bind `/opt/ai-provider-data` → `/app/data`; host database `/opt/ai-provider-data/storage.db` |
 | Ollama tunnels | macOS `launchd` autossh on 3 Macs → `opc@oracle-vm` + host/Compose bridge (see §3.3). Current container env uses `host.docker.internal` endpoints, including ports `11441`, `11434`, and `11440`. Server check: `ss -tln \| grep 1144\\|1143` and `curl 127.0.0.1:<port>/api/tags` |
 | Vault | `VAULT_PATH=/app/data/vault` (container env; `MEMORY_ENABLED=true`). Cache; regen via `flask vault-render --rebuild` inside the container. |
 | Timers | Host: `wolfini-daily-roundup.timer` (daily ~04:02 GMT), plus `ai-provider-summary.timer` (nightly 02:30 UTC, `flask summary-job --period=day --yesterday`) and `ai-provider-vault-render.timer` (2 min after boot, then every 10 min, `flask vault-render --check-stale`) — both run `docker exec ai-provider …` against the container and log to the journal only (re-added 2026-10-12; the IONOS originals died with that host). Host root crontab (oracle-vm) also runs daily jobs against the container: `0 5` `flask refresh-free-models`, `0 6` `flask update-zai-pricing`, `0 6` `flask check-cline-catalog` (Cline model-change notification, added 2026-08-16) (the legacy `30 6` `flask check-provider-docs` entry is superseded by the host documentation monitor below). Server repo git fetch needs `sudo` (pack-object permission quirk); use `sudo git fetch origin && git merge --ff-only origin/main`. |
@@ -373,6 +373,51 @@ If a sibling repo is touched in the same session (`wolfini_de_web`, `KI-Usage-Tr
 ---
 
 ## 7. Handoff zone
+
+### 2026-12-01 — Dependency updates rebuilt on Oracle, runtime preserved
+
+- Merged Dependabot [#81](https://github.com/haraldweiss/ai-provider-service/pull/81),
+  [#82](https://github.com/haraldweiss/ai-provider-service/pull/82),
+  [#83](https://github.com/haraldweiss/ai-provider-service/pull/83) and
+  [#84](https://github.com/haraldweiss/ai-provider-service/pull/84).
+  Exact PR heads passed tests, secret safety and Docker smoke; final merged
+  `687b5a614fb8b083144d33428beb4aea756896b0` also passed **724 tests**, **86.21%**
+  coverage and Docker smoke (CI run `46581150382`).
+- Pulled the committed source in `/opt/ai-provider-service`, built with
+  `sudo bash build.sh 687b5a6` natively on ARM64. Image
+  `localhost/ai-provider:687b5a6` is
+  `sha256:8b4c82939a3a28c4b23f4a47b6ba7e8962aa2c46d295c34f4b6bad96f1ef051d`.
+  The allowed ranges resolve to httpx **0.29.0**, OpenAI **3.61.0**, Anthropic
+  **2.15.0**, trafilatura **2.4.0**, matching final-head CI. The previous image
+  had httpx 0.28.1 / OpenAI 3.58.0 / Anthropic 2.13.0, so a rebuild was required.
+- Pinned cryptography **50.0.2** / static OpenSSL **3.5.9** source build,
+  disposable crypto operations, negative version gates, `pip check` and runtime
+  image contract passed. A separate network-isolated boot canary used tmpfs
+  SQLite and only disposable credentials; `/health` and `/providers` passed.
+  Unkeyed OpenCode appears in `hidden_providers` as designed.
+- Saved private SQLite backup (`quick_check=ok`), raw inspections and Compose
+  files under `/root/provider-dependabot-20261201T051355Z/`; rollback image is
+  `localhost/ai-provider:before-dependabot-20261201`. Changed only the managed
+  Compose override image pin `91778cb` → `687b5a6`, then used
+  `sudo docker compose up -d --no-build --force-recreate ai-provider`.
+- Live container created **2026-12-01 05:24:08 UTC**, healthy, zero restarts.
+  Full environment, `SERVICE_TOKEN`, environment-file hash, mounts, ports,
+  commands, networking and runtime limits are unchanged. Local/public `/health`
+  return **200**; live DB `quick_check=ok`, `journal_mode=wal`; no new tracebacks,
+  import errors, database-lock or usage-log failures in post-start logs.
+- No production Bearer-token probe or live inference was made. Automatic approval
+  review rejected the installed token-consumer guard, even after source review,
+  because it would send existing consumer credentials to model-list endpoints.
+  It was not retried through another route. Token preservation is proven by
+  protected equality comparisons; consumer authentication was not re-tested.
+- Sibling [Bewerbungstracker #110](https://github.com/haraldweiss/Bewerbungstracker/pull/110)
+  patches development npm advisories and records that all three new Python
+  minimum versions were already present in its unchanged running image. No
+  daily deployment baseline was adopted or shared maintenance configuration edited.
+- Corrected the stale README rsync/deploy.sh recipe and the DB mount description
+  to match the effective Compose runtime. `skill_manage view` is unavailable;
+  used `.agents/skills/ai-provider-workflow/SKILL.md` and the supplied skill catalog.
+
 
 ### 2026-11-24 (2) — OpenRouter + OpenCode implementation review
 

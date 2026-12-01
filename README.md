@@ -341,17 +341,36 @@ hinter Apache Reverse-Proxy.
 
 ### Deploy (Quick)
 
-```bash
-cd ~/projects/ai-provider-service
-# 1) Source auf oracle-vm syncen
-rsync -avz --delete     --exclude='venv' --exclude='__pycache__' --exclude='.git' --exclude='.env' --exclude='node_modules'     ./ opc@oracle-vm:/tmp/ai-provider-service-build/
+Produktion wird aus `/opt/ai-provider-service` auf oracle-vm betrieben.
+Vorher einen privaten SQLite-Snapshot und die aktuelle Container-/Compose-
+Konfiguration sichern sowie das bisherige Image als Rollback behalten.
 
-# 2) Per SSH auf oracle-vm deployen
-ssh opc@oracle-vm
-cd /tmp/ai-provider-service-build
-bash deploy.sh
-# → docker compose build + up -d
+```bash
+ssh oracle-vm
+cd /opt/ai-provider-service
+sudo git fetch origin
+sudo git merge --ff-only origin/main
+release_sha=$(git rev-parse --short HEAD)
+sudo bash build.sh "$release_sha"
+sudo python3 security/cryptography/smoke-image.py "localhost/ai-provider:$release_sha"
 ```
+
+Nach erfolgreicher isolierter Boot-/Health-Prüfung den bestehenden
+`docker-compose.override.yml`-Image-Pin gesichert auf den geprüften SHA-Tag
+setzen; andere Overrides erhalten. Erst dann aktivieren:
+
+```bash
+sudo docker compose up -d --no-build --force-recreate ai-provider
+```
+
+Env-Datei und `SERVICE_TOKEN` bleiben erhalten. Nachher effektive Image-ID,
+Container-/DB-Health, unveränderte Mounts/Ports/Runtime-Konfiguration und
+öffentliche `/health`-Antwort prüfen. Das Image enthält die gepinnte
+cryptography-50.0.2-/OpenSSL-3.5.9-Build-Rezeptur; ein Stock-Wheel ist kein Ersatz.
+Rollback: den gesicherten Image-Pin wiederherstellen und denselben Compose-
+Recreate ausführen; eine Produktionsdatenbank nach neuem Traffic nicht zurückspielen.
+Details und aktuelle Betriebsbelege: `AGENTS.md` §6/§7 und
+[Crypto-Runbook](security/cryptography/README.md).
 
 ### Provider-Keys setzen/rotieren (`scripts/set-env-key.sh`)
 
