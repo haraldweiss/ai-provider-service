@@ -59,12 +59,12 @@ Doku muss der Wert eine **stabile Session-ID pro Konversation** sein (Routing +
 Prompt-Cache-Affinität), kein globaler Konstante — außerdem muss sich der Client
 mit einem **eigenen User-Agent** identifizieren (nicht der generische OpenAI-SDK-Name).
 
-Die Doku-Formulierung „no longer necessary to send that specific header"
-(Stand 2026-11-18) meint den **OpenCode-eigenen Client**, der inzwischen seinen
-nativen Session-Header sendet — für Fremd-Clients wie dieses Gateway gilt sie
-nicht: ohne `x-opencode-session` antwortet die Go-Basis mit
-`400 MissingSessionID` („Request is missing x-opencode-session and cannot be
-routed efficiently"), erneut live geprüft am 2026-11-18.
+Go erkennt auch die nativen Session-Header bestimmter validierter Clients
+(Claude Code, Codex und ZCode). Der aktuelle Hinweis „no longer necessary to
+send that specific header" steht beim **ZCode**-Eintrag; er hebt die allgemeine
+Session-Anforderung nicht auf. Dieses Gateway sendet weiterhin seinen eigenen
+`x-opencode-session`-Header. Der letzte Live-Test ohne diesen Header am
+2026-11-18 ergab `400 MissingSessionID`.
 
 **Base-URL-Falle:** Die Console-Doku zeigt unter *Inference API* die generischen
 Familien-Basen (`/inference/openai/v1/chat/completions`, `…/responses`,
@@ -204,6 +204,25 @@ Monitoring senkt das Risiko, kann Ausfälle aber nicht ausschließen: Anbieter
 können unangekündigt ändern.
 Es verändert keine Provider-Konfiguration, ruft keine bezahlten Completions auf
 und deployed keine Reparaturen. Meldungen erfordern Review und Tests.
+
+**Dokumentationsreview (2026-12-03):** Die sechs Meldungen vom 26. November bis
+3. Dezember erfordern keine Runtime-Änderung. Ollama Cloud akzeptiert beim
+gehosteten `/v1/messages` jetzt zusätzlich `x-api-key`; der native Gateway-Client
+nutzt unverändert Bearer-Auth mit `/api/tags` und `/api/chat`.
+Anthropics Developer-API-Key-/CLI-Erklärungen ändern den bestehenden SDK-Pfad
+nicht; die Models API bleibt bei `after_id`/`before_id`. Für dieses Gateway
+einen Workspace-gebundenen Claude-Key verwenden: ein organisationsweiter Key,
+der mehrere Workspaces bedienen kann, benötigt zusätzlich eine explizite
+Workspace-Auswahl, die der aktuelle Client nicht konfiguriert.
+OpenCodes neue Anmeldeanleitung betrifft dessen eigene Oberfläche; API-Keys,
+Go-Basen, eigener User-Agent und Session-Header bleiben gültig. **Beam
+Contributor** benötigt wie Muse Spark Contributor die Workspace-Einstellung
+„Allow paid endpoints that train on request data". Die Workspace-Einstellung wurde bei diesem Review nicht
+geändert; ein Katalogeintrag allein belegt keine Berechtigung zur Inferenz.
+Quellen: [Ollama-Authentifizierung](https://docs.ollama.com/api/authentication.md),
+[Claude API](https://platform.claude.com/docs/en/api/overview.md),
+[Claude Models API](https://platform.claude.com/docs/en/api/models/list.md),
+[OpenCode Go](https://opencode.ai/docs/console/go/).
 
 Der Host streamt den Collector mit `docker exec -i ai-provider python - --collect`
 in den bestehenden Container. Keine Dateien im Container werden gepatcht, kein

@@ -169,7 +169,7 @@ All provider clients must send app identification headers where the provider sup
 
 **Implementation requirements:**
 
-1. **OpenCode** (`providers/opencode.py`): Must send `x-opencode-session` per chat request. OpenCode Go's docs require the value to be a **stable session ID per conversation** (routing + prompt-cache affinity), not one global constant — `_conversation_session_id()` derives a sha256 of the stable prefix (system prompt + first user turn), so turns of one conversation share an ID while different conversations differ. The client must also send its **own User-Agent** (`ai-provider-service/<Config.SERVICE_VERSION>`) instead of the generic OpenAI-SDK UA (`_default_headers()`). Without the session header the Go base answers `400 MissingSessionID` (re-verified 2026-11-18). The docs sentence "no longer necessary to send that specific header" refers to OpenCode's own client, which now emits its native session header.
+1. **OpenCode** (`providers/opencode.py`): Must send `x-opencode-session` per chat request. OpenCode Go's docs require the value to be a **stable session ID per conversation** (routing + prompt-cache affinity), not one global constant — `_conversation_session_id()` derives a sha256 of the stable prefix (system prompt + first user turn), so turns of one conversation share an ID while different conversations differ. The client must also send its **own User-Agent** (`ai-provider-service/<Config.SERVICE_VERSION>`) instead of the generic OpenAI-SDK UA (`_default_headers()`). Without the session header the Go base answers `400 MissingSessionID` (re-verified 2026-11-18). Go also accepts native session headers from validated clients such as Claude Code, Codex and ZCode; the current "no longer necessary to send that specific header" note belongs to ZCode. This gateway continues to send its own `x-opencode-session`.
 2. **Cline** (`providers/cline.py`): Sends `HTTP-Referer` and `X-Title` for app attribution, plus an optional unique `X-Task-ID` on chat requests.
    Cline also sends `X-Response-Format: openai`, required by the current API for standard non-streaming OpenAI response shape, including ClinePass.
 3. **OpenRouter** (`providers/openrouter.py`): Should include `HTTP-Referer`, `X-OpenRouter-Title`, and `X-OpenRouter-Categories` for app attribution. Categories must be one of OpenRouter's documented marketplace values (`cli-agent`, `general-chat`, `cloud-agent`, `programming-app`, …) — unknown values are dropped without an error, so an invented value silently disables the categorization (the old `ai-gateway` did exactly that).
@@ -205,7 +205,9 @@ the subscription. `/inference/go/v1/models` remains the Go model list (the gener
 `x-opencode-session` stays mandatory for third-party clients — the same probe
 without it returned `400 MissingSessionID` ("Request is missing
 x-opencode-session and cannot be routed efficiently"); the docs' "no longer
-necessary" wording covers OpenCode's own client. Own-User-Agent guidance is
+necessary" wording now appears for ZCode, whose native session header is
+recognized (as are Claude Code/Codex native headers). This does not exempt
+this gateway from sending its own session header. Own-User-Agent guidance is
 unchanged and already implemented.
 
 **Adding a new provider:**
@@ -373,6 +375,48 @@ If a sibling repo is touched in the same session (`wolfini_de_web`, `KI-Usage-Tr
 ---
 
 ## 7. Handoff zone
+
+### 2026-12-03 — Provider documentation notices reviewed; no runtime migration
+
+- Read all six monitor notices from 2026-11-26 through 2026-12-03, including
+  the complete 2026-11-30 Claude overview diff. Cross-checked current official
+  Ollama authentication/Messages, Claude overview/Models and OpenCode Go/
+  inference documentation. Client-version notes and native OpenCode sign-in
+  changes do not replace the gateway API-key flow.
+- Ollama Cloud still uses Bearer auth on native `/api/tags` and `/api/chat`.
+  The added `x-api-key` fallback is for hosted `/v1/messages`; no adapter
+  change is needed. Claude's SDK still supplies Bearer/version/content headers,
+  and the Models API retains `after_id`/`before_id` rather than generic `page`.
+  Use a workspace-bound Claude key; org-scoped/multi-workspace keys require
+  explicit workspace selection that this client does not configure.
+- OpenCode retains its Go API bases, custom User-Agent and stable conversation
+  session requirement. Corrected active README/hard-rule wording: the current
+  native-session exception is documented for ZCode/Claude Code/Codex, not just
+  OpenCode's own app. Historical handoff entries remain dated evidence.
+- Beam Contributor now explicitly needs the upstream Workspace Privacy training
+  opt-in, like Muse Spark Contributor. No privacy, billing or region setting
+  was changed. Go discovery returns the upstream catalog; advertising an ID
+  does not prove that the workspace privacy settings allow its inference.
+- Verification: **97 focused tests pass** (Ollama local/cloud, Claude,
+  OpenCode/Go, provider docs and host monitor). The local pre-existing venv has
+  older SDKs, so separately ran synthetic requests in a disposable, read-only,
+  network-none container from the exact live image. Anthropic **2.15.0** and
+  OpenAI **3.61.0** (httpx **0.29.0**, SDK transport **httpx2**) passed Bearer,
+  Models iteration, Go path/User-Agent/stable session, and native Ollama path/
+  header assertions. First harness attempt used unsupported `httpx.Client`;
+  switching the harness to the SDK-required `httpx2.Client` passed. No live
+  provider key, production data mount or inference request was used.
+- Live image remains `sha256:8b4c82939a3a28c4b23f4a47b6ba7e8962aa2c46d295c34f4b6bad96f1ef051d`
+  (runtime source `687b5a6`), healthy / 0 restarts; local/public `/health` 200.
+  Host docs monitor reports 13 sources / status=ok. GitHub API returns zero
+  open Dependabot alerts. These findings need documentation only, no rebuild.
+- Sources: https://docs.ollama.com/api/authentication.md,
+  https://docs.ollama.com/api/anthropic-compatibility.md,
+  https://platform.claude.com/docs/en/api/overview.md,
+  https://platform.claude.com/docs/en/api/models/list.md,
+  https://opencode.ai/docs/console/go/,
+  https://opencode.ai/docs/console/api/inference/.
+
 
 ### 2026-12-01 — Dependency updates rebuilt on Oracle, runtime preserved
 
