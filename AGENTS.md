@@ -3396,7 +3396,7 @@ Related secret-safety CI changes: [wolfini_de_web](https://github.com/haraldweis
 
 The Dockerfile builds the pinned cryptography 51.0.1 / static OpenSSL 3.5.9 wheel
 in a disposable native builder. Preserve its pip constraint, source SHA checks,
-final package/backend verification and `pip check`; the stock 50.0.2 wheel has
+final package/backend verification and `pip check`; the stock 51.0.1 wheel has
 OpenSSL 4.1.1. A cryptography bump requires coordinated source/hash/gate review.
 Run `python3 security/cryptography/smoke-image.py <sha-tagged-image>` after the
 normal build helper and before container recreation. Preserve the runtime image
