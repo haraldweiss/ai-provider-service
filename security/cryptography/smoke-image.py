@@ -38,7 +38,7 @@ def main():
     run = [args.engine, "run", "--rm", "--network", "none", "--read-only",
            "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
            "--entrypoint", "python", args.image]
-    verify = ["/opt/cryptography/verify-runtime.py", "--expected-cryptography", "50.0.2"]
+    verify = ["/opt/cryptography/verify-runtime.py", "--expected-cryptography", "51.0.1"]
     subprocess.run(run + verify, check=True)
     subprocess.run(run + ["-m", "pip", "check"], check=True)
     # Demonstrate that neither the package nor the bundled backend gate can be skipped.
