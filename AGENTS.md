@@ -3419,6 +3419,8 @@ explicitly switching them to the verified release. Full procedure:
 - SDK minimums: OpenAI 3.63.0, Anthropic 2.17.0, OTEL 1.45.3 / Flask 0.66b3.
 - Reviewed December 5/6/9 provider-doc notifications against current official
   pages: OpenRouter text/chat guidance matches endpoint filtering; auth delta
-  only changes a documentation link; oMLX CLI/cache examples require no gateway
-  change. Retain opaque Bearer credentials, current bases and authentication.
+  only changes a documentation link; oMLX adds an optional HTTPS listener
+  (`--tls-port` / `--tls-cert` / `--tls-key`). Its existing authenticated
+  loopback HTTP tunnel remains supported. No gateway migration is required.
+  Retain opaque Bearer credentials, current bases and authentication.
 - Build, review and live verification evidence will be recorded after checks.

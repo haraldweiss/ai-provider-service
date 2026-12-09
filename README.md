@@ -157,8 +157,9 @@ Quellen: [Quickstart](https://openrouter.ai/docs/quickstart),
 **Dokumentationsreview (2026-12-09):** Die aktuellen Hinweise bestätigen die
 bestehende Endpoint-Filterung für Text/Chat. Die Authentifizierungsänderung ist
 ein Linkwechsel zur Management-Key-Dokumentation; Bearer-Authentifizierung und
-der OpenAI-SDK-Basispfad bleiben korrekt. oMLX ergänzt lokale Start-/Cache-
-Optionen, ohne den authentifizierten `/v1`-Gatewayvertrag zu ändern. Keine
+der OpenAI-SDK-Basispfad bleiben korrekt. oMLX ergänzt einen optionalen HTTPS-
+Listener (`--tls-port`, `--tls-cert`, `--tls-key`); der bestehende Loopback-
+HTTP-Tunnel mit Bearer-Authentifizierung und `/v1` bleibt unterstützt. Keine
 Änderung an Provider-Keys, Routing oder lokalen Serverparametern erforderlich.
 
 ### OpenAI (Optional)
