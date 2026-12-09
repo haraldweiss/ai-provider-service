@@ -12,7 +12,7 @@ httpx>=0.29.0,<1.0
 trafilatura>=2.4.0,<3.0
 # Optional OpenTelemetry tracing (Arize Phoenix). Disabled unless
 # OTEL_EXPORTER_OTLP_ENDPOINT is set — see observability/tracing.py.
-opentelemetry-api>=1.45.3,<2.0
-opentelemetry-sdk>=1.45.3,<2.0
-opentelemetry-exporter-otlp-proto-http>=1.45.3,<2.0
-opentelemetry-instrumentation-flask>=0.66b3,<1.0
+opentelemetry-api>=1.46.1,<2.0
+opentelemetry-sdk>=1.46.1,<2.0
+opentelemetry-exporter-otlp-proto-http>=1.46.1,<2.0
+opentelemetry-instrumentation-flask>=0.67b1,<1.0
