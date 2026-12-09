@@ -3416,7 +3416,7 @@ explicitly switching them to the verified release. Full procedure:
   PyPI SHA256 `1f763c5bcb70bd3edcf94ba085ea576de3e1f8ca77703b7c06838a67762d7483`.
   The incompatible offline fixture now requires 52; wrong package/backend gates
   remain mandatory. Existing data/key formats and runtime contract stay intact.
-- SDK minimums: OpenAI 3.63.0, Anthropic 2.17.0, OTEL 1.45.3 / Flask 0.66b3.
+- SDK minimums: OpenAI 3.63.0, Anthropic 2.17.0, OTEL 1.46.1 / Flask 0.67b1 (the versions resolved by successful CI).
 - Reviewed December 5/6/9 provider-doc notifications against current official
   pages: OpenRouter text/chat guidance matches endpoint filtering; auth delta
   only changes a documentation link; oMLX adds an optional HTTPS listener
