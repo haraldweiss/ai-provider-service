@@ -1,8 +1,8 @@
 # Preserving the cryptography OpenSSL build
 
-The public cryptography 50.0.2 wheel bundles OpenSSL 4.0.3. Installing that
+The public cryptography 51.0.1 wheel bundles OpenSSL 4.1.1. Installing that
 package version alone does not preserve the separately reviewed OpenSSL 3.5.9
-fix. The Dockerfile therefore builds cryptography 50.0.2 from its pinned source
+fix. The Dockerfile therefore builds cryptography 51.0.1 from its pinned source
 archive against a static OpenSSL 3.5.9 built from its pinned source archive.
 Both downloads must pass SHA-256 verification before extraction. There are no
 committed wheels and no production mounts or credentials in the builder.
@@ -11,18 +11,18 @@ The builder and runtime use the same `python:3.12-slim` base. Build natively for
 the deployment architecture; an ARM64 wheel cannot be copied to an x86 image.
 The disposable builder installs Debian compilers, Rust/Cargo, libffi headers,
 Perl and download tools. Debian rustc 1.85.1 was sufficient for the reviewed
-50.0.2 native build. Compilation uses two jobs for OpenSSL and Cargo. A cold
+51.0.1 native build. Compilation uses two jobs for OpenSSL and Cargo. A cold
 build takes minutes and needs compiler memory and disk; allow this in CI and
 release windows. The builder stage and build script are shared byte for byte
 with the sibling service, so a common Docker daemon can reuse that stage.
 Toolchains and source trees do not enter the final runtime stage.
 
-The final stage installs the usual requirements with `cryptography==50.0.2`
+The final stage installs the usual requirements with `cryptography==51.0.1`
 as a deliberate pip constraint, checks the generated wheel manifest, reinstalls
 only that wheel using `--no-index --no-deps --force-reinstall`, then exercises
 Fernet, AES-GCM, RSA-PSS, encrypted PKCS8, ECDSA, Ed25519 and X509 with disposable
 keys. Its backend must report OpenSSL 3.5.9 and `pip check` must pass. A future
-requirements bound incompatible with 50.0.2 fails resolution; `pip check` alone
+requirements bound incompatible with 51.0.1 fails resolution; `pip check` alone
 would not catch a conflicting top-level requirements file. Updating this gate
 requires reviewing the sources, hashes, expected versions and tests together.
 Do not replace this step with a stock wheel, an OS OpenSSL upgrade or a runtime

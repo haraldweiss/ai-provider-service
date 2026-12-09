@@ -3394,12 +3394,31 @@ Related secret-safety CI changes: [wolfini_de_web](https://github.com/haraldweis
 
 ### Container crypto build preservation (2026-11-23)
 
-The Dockerfile builds the pinned cryptography 50.0.2 / static OpenSSL 3.5.9 wheel
+The Dockerfile builds the pinned cryptography 51.0.1 / static OpenSSL 3.5.9 wheel
 in a disposable native builder. Preserve its pip constraint, source SHA checks,
 final package/backend verification and `pip check`; the stock 50.0.2 wheel has
-OpenSSL 4.0.3. A cryptography bump requires coordinated source/hash/gate review.
+OpenSSL 4.1.1. A cryptography bump requires coordinated source/hash/gate review.
 Run `python3 security/cryptography/smoke-image.py <sha-tagged-image>` after the
 normal build helper and before container recreation. Preserve the runtime image
 contract, all data mounts and existing Compose image-selection overrides until
 explicitly switching them to the verified release. Full procedure:
 [security/cryptography/README.md](security/cryptography/README.md).
+
+
+### 2026-12-09 — Coordinated cryptography 51.0.1 and SDK maintenance
+
+- Reviewed all seven provider Dependabot proposals; the cryptography-only bump
+  correctly failed the old 50.0.2 image constraint. Update the source archive,
+  SHA256, requirements, build constraint and positive/negative version gates
+  together; retain static OpenSSL **3.5.9**, never the public 4.1.1 wheel.
+- 51.0.1 restores permissive Fernet base64 decoding and MultiFernet iterable
+  compatibility. The source archive was independently downloaded and matched
+  PyPI SHA256 `1f763c5bcb70bd3edcf94ba085ea576de3e1f8ca77703b7c06838a67762d7483`.
+  The incompatible offline fixture now requires 52; wrong package/backend gates
+  remain mandatory. Existing data/key formats and runtime contract stay intact.
+- SDK minimums: OpenAI 3.63.0, Anthropic 2.17.0, OTEL 1.45.3 / Flask 0.66b3.
+- Reviewed December 5/6/9 provider-doc notifications against current official
+  pages: OpenRouter text/chat guidance matches endpoint filtering; auth delta
+  only changes a documentation link; oMLX CLI/cache examples require no gateway
+  change. Retain opaque Bearer credentials, current bases and authentication.
+- Build, review and live verification evidence will be recorded after checks.

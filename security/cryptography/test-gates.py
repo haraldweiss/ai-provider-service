@@ -47,7 +47,7 @@ class CryptoBuildGates(unittest.TestCase):
         )
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("ResolutionImpossible", result.stderr)
-        self.assertIn("cryptography==50.0.2", result.stdout + result.stderr)
+        self.assertIn("cryptography==51.0.1", result.stdout + result.stderr)
 
 
 class RuntimeContractTests(unittest.TestCase):

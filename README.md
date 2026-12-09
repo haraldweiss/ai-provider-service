@@ -154,6 +154,13 @@ Quellen: [Quickstart](https://openrouter.ai/docs/quickstart),
 [Changelog](https://openrouter.ai/docs/changelog),
 [Image-API](https://openrouter.ai/docs/api/api-reference/images/generate-an-image).
 
+**Dokumentationsreview (2026-12-09):** Die aktuellen Hinweise bestätigen die
+bestehende Endpoint-Filterung für Text/Chat. Die Authentifizierungsänderung ist
+ein Linkwechsel zur Management-Key-Dokumentation; Bearer-Authentifizierung und
+der OpenAI-SDK-Basispfad bleiben korrekt. oMLX ergänzt lokale Start-/Cache-
+Optionen, ohne den authentifizierten `/v1`-Gatewayvertrag zu ändern. Keine
+Änderung an Provider-Keys, Routing oder lokalen Serverparametern erforderlich.
+
 ### OpenAI (Optional)
 
 OpenAI unterstützt `X-Client-Request-Id` für Request-Tracking und Debugging.
@@ -385,7 +392,7 @@ sudo docker compose up -d --no-build --force-recreate ai-provider
 Env-Datei und `SERVICE_TOKEN` bleiben erhalten. Nachher effektive Image-ID,
 Container-/DB-Health, unveränderte Mounts/Ports/Runtime-Konfiguration und
 öffentliche `/health`-Antwort prüfen. Das Image enthält die gepinnte
-cryptography-50.0.2-/OpenSSL-3.5.9-Build-Rezeptur; ein Stock-Wheel ist kein Ersatz.
+cryptography-51.0.1-/OpenSSL-3.5.9-Build-Rezeptur; ein Stock-Wheel ist kein Ersatz.
 Rollback: den gesicherten Image-Pin wiederherstellen und denselben Compose-
 Recreate ausführen; eine Produktionsdatenbank nach neuem Traffic nicht zurückspielen.
 Details und aktuelle Betriebsbelege: `AGENTS.md` §6/§7 und
@@ -1603,8 +1610,8 @@ resolved. Do not print secret values in scan logs, reviews, or handoffs.
 
 ### Container cryptography build (2026-11-23)
 
-Container builds compile cryptography **50.0.2** with static **OpenSSL 3.5.9**
-from SHA-256-pinned sources; the public 50.0.2 wheel bundles OpenSSL 4.0.3.
+Container builds compile cryptography **51.0.1** with static **OpenSSL 3.5.9**
+from SHA-256-pinned sources; the public 51.0.1 wheel bundles OpenSSL 4.1.1.
 Allow several minutes and native compiler resources for a cold build. The final
 image checks both versions, disposable-key operations and dependency consistency;
 CI also checks the existing runtime user, entrypoint and ports. Future incompatible
