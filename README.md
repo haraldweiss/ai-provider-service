@@ -23,7 +23,7 @@ Die aktuelle Open-WebUI-Betriebsanleitung ist dort verlinkt.
   - **HTTP 429/402** (Rate Limit / Insufficient Balance) → Fallback auf nächsten verfügbaren Provider
   - **HTTP 400/422** (Bad Request) → kein Fallback (request-spezifischer Fehler, würde überall scheitern)
 - **Queue-Persistenz**: bei Ollama-Ausfall werden Requests in SQLite gequeued und automatisch nachgearbeitet, sobald Ollama wieder online ist; abgelaufene Einträge — auch hängengebliebene `processing`-Zeilen — schließt der periodische Sweep als `expired` (siehe Abschnitt *Queue*)
-- **Health-Filtering**: `/v1/models` zeigt nur Modelle tatsächlich erreichbarer Provider. Seit dem OpenCode-Breach 2026-10-17 ist der **Zen**-Provider (`opencode`, Console-Key wurde invalidiert + Free-Tier weiterhin app-locked) tot; Modelle liefert **`opencode_go`** (Go/Go-Plus-Abo, `OPENCODE_GO_API_KEY`), dessen Katalog vollständig gelistet wird. Die alten Zen-Free-Modelle bleiben versteckt (`OPENCODE_ADVERTISE_FREE_MODELS=1` stellt das alte Verhalten wieder her, sobald upstream den Lock aufhebt)
+- **Health-Filtering**: `/v1/models` zeigt nur Modelle tatsächlich erreichbarer Provider. Seit dem OpenCode-Breach 2026-10-17 ist der **Zen**-Provider (`opencode`, Console-Key wurde invalidiert + Free-Tier weiterhin app-locked) tot; Modelle liefert **`opencode_go`** (Go/Go-Plus-Abo, `OPENCODE_GO_API_KEY`), dessen Chat-Katalog gelistet wird. Die alten Zen-Free-Modelle bleiben versteckt (`OPENCODE_ADVERTISE_FREE_MODELS=1` stellt das alte Verhalten wieder her, sobald upstream den Lock aufhebt)
 - **Async Model Cache**: Die `/v1/models`-Liste wird pro User gecacht (TTL `MODEL_CACHE_TTL_SEC`, Default 60s). Der Background-Worker refresht gecachte User bei halber TTL proaktiv; Health-Transitions (Provider up↔down) invalidieren sofort. Erster Request eines Users baut die Liste synchron (Cold-Miss) — danach bedient der Cache, ohne dass Requests auf Provider-`get_models()`-HTTP-Calls warten.
 - **Health-Monitoring**: Background-Worker pollt alle Provider regelmäßig
 - **Image Generation**: OpenAI-kompatible `/v1/images/generations` via OpenRouter
@@ -865,8 +865,12 @@ OpenCode-App gelockt; jeder Gateway-Call endet in 403 FreeTierError). Der
 Console-Key wurde zusätzlich mit dem OpenCode-Breach vom 2026-10-17
 invalidiert, und das Zen-Guthaben ist leer — Zen kann dem Gateway daher
 derzeit nichts liefern. Modelle kommen aus **`opencode_go`** (Go/Go-Plus-Abo,
-`OPENCODE_GO_API_KEY`): der gesamte Go-Katalog wird gelistet, inklusive der im
-Abo enthaltenen Modelle. Der Client nutzt die **v2-Dokumentierten
+`OPENCODE_GO_API_KEY`): der Chat-Katalog wird gelistet, inklusive der im
+Abo enthaltenen Chat-Modelle. Explizite Typen wie `video`, `image`, `embedding`,
+`decision`, `realtime` und `transcription` werden nicht als Chat angeboten.
+Einträge ohne Typ-Metadaten bleiben als Upstream-Legacy-Fallback sichtbar.
+Das gilt auch für Zen und dessen Free-Modell-Discovery; der separate
+`/tmp/opencode_free_chat_models.json`-Cache ersetzt den alten gemischten Cache. Der Client nutzt die **v2-Dokumentierten
 App-Endpoints** — Chat `https://opencode.ai/inference/go/openai/v1` und
 Modellliste `https://opencode.ai/inference/go/v1/models`
 (`OPENCODE_GO_BASE_URL` / `OPENCODE_GO_MODELS_BASE_URL`; beide auf
