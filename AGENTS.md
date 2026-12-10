@@ -400,11 +400,36 @@ If a sibling repo is touched in the same session (`wolfini_de_web`, `KI-Usage-Tr
 - The OpenRouter monitor reports retired `recursive/flint-v1.0:free` in the
   memory-summary chain. Both existing NVIDIA free fallbacks passed its latest
   probes; DB fallbacks already use nano-omni. Remove only the retired chain
-  member during the verified image rollout. No DB fallback migration is needed.
+  member during the verified image rollout (completed below). No DB fallback
+  migration is needed.
 - All 11 owned GitHub repositories have zero open PRs and zero open Dependabot
   alerts before this fix. mail-client #59 remains upstream-blocked: latest
   stable imap is 2.4.1; 3.0.0-alpha.15 is still a prerelease (docs.rs).
-- Operational verification and release results are recorded below after rollout.
+- [PR #96](https://github.com/haraldweiss/ai-provider-service/pull/96) merged as
+  `1e589d2` after exact-head tests, secret safety and Docker smoke passed
+  ([CI 48481026295](https://github.com/haraldweiss/ai-provider-service/actions/runs/48481026295)).
+  Oracle native image `localhost/ai-provider:431d4e1` is
+  `sha256:ca9f95edddd4dc1ec81804cf99e61aa62a0cfb2a6977bc34d89f71fe0e6cd58e`.
+  Crypto gates, 51.0.1/static OpenSSL 3.5.9, pip check, runtime contract and
+  network-isolated boot/protected providers probe with disposable credentials
+  all passed. Production source was fast-forwarded from main before activation.
+- Private rollback evidence: `/root/provider-docs-20261210/` (0700; SQLite
+  backup, env, Compose and raw inspections 0600). Previous image retained as
+  `localhost/ai-provider:before-docs-20261210`. Only env difference is the
+  removal of Flint from `MEMORY_FREE_MODELS`; all other env values and runtime
+  mounts/ports/networks/identity/command/restart/limits match the predecessor.
+  Existing Compose override now selects the verified candidate SHA tag.
+- First activation left the replacement in Created without starting it; the
+  90-second health guard restored the prior image and env. No DB restore.
+  Retried after fresh preflight, with captured diagnostics and an explicit-start
+  guard for Created containers. Retry started normally and passed all checks.
+  Do not treat Compose exit 0 as evidence of a running healthy container.
+- Live: healthy / 0 restarts, SQLite quick_check=ok, local/public health 200.
+  Authenticated `/v1/models`: ollama 19, opencode_go **31**, openrouter 351,
+  cline 258; all six native-only Go IDs absent. Image model API 200. A real
+  nano-omni free-fallback chat returned 200, finish=stop, nonempty content.
+  Open WebUI's existing serialized sync returned 0 and refreshed its base-model
+  cache; public chat version endpoint 200. Existing browser tabs may need reload.
 - Sources: https://opencode.ai/docs/console/models/,
   https://opencode.ai/docs/console/api/models/,
   https://opencode.ai/docs/console/go/,
