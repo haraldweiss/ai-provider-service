@@ -303,6 +303,13 @@ follow from that:
   `endpoints` field are assumed chat-capable). Do not remove that filter to
   "show the full catalog" — it would re-add dead selections. Apply the same
   reasoning to any provider that grows several API families.
+- **OpenCode mixed catalogs.** Both Console and Go inference lists include
+  native-only model kinds. `providers/opencode.py` advertises only `type=chat`
+  and entries without type metadata (OpenCode's documented metadata-outage
+  fallback). Exclude declared video/image/embedding/decision/realtime/
+  transcription kinds from chat selection and free-model discovery. Keep the
+  separate `opencode_free_chat_models.json` cache so the old mixed list cannot
+  supply native-only free failover candidates after an upgrade.
 - **In-body failures.** A provider can answer HTTP 200 and still report a
   failure (OpenRouter `choices[].error`, `finish_reason="error"`, rate-limited
   free pool, empty `choices`). Returning the empty content as a successful
@@ -375,6 +382,34 @@ If a sibling repo is touched in the same session (`wolfini_de_web`, `KI-Usage-Tr
 ---
 
 ## 7. Handoff zone
+
+### 2026-12-10 — Mixed OpenCode catalog fix and documentation review
+
+- Reviewed the provider-doc notices through 2026-12-10 against official docs.
+  New xAI video entries are native-only, not Chat Completions models. Public
+  catalogs contained 116 Console entries (85 chat / 31 other) and 37 Go entries
+  (31 chat / 6 decision or embedding). Discovery previously advertised every
+  ID. Filter declared non-chat kinds in both clients and free discovery;
+  preserve metadata-free legacy entries, subscription paths and session headers.
+- Four real-SDK regression cases failed on the old code and pass with the fix;
+  **728 tests pass, 86.46% coverage**, including 35 focused OpenCode cases.
+- Other notices do not require routing/auth changes: OpenRouter clarified that
+  chat examples need text/chat models and changed a documentation link; Go Teams
+  changed its seat minimum/credits; inference added AI SDK guidance. Optional
+  native video/audio APIs do not require adding a new gateway API.
+- The OpenRouter monitor reports retired `recursive/flint-v1.0:free` in the
+  memory-summary chain. Both existing NVIDIA free fallbacks passed its latest
+  probes; DB fallbacks already use nano-omni. Remove only the retired chain
+  member during the verified image rollout. No DB fallback migration is needed.
+- All 11 owned GitHub repositories have zero open PRs and zero open Dependabot
+  alerts before this fix. mail-client #59 remains upstream-blocked: latest
+  stable imap is 2.4.1; 3.0.0-alpha.15 is still a prerelease (docs.rs).
+- Operational verification and release results are recorded below after rollout.
+- Sources: https://opencode.ai/docs/console/models/,
+  https://opencode.ai/docs/console/api/models/,
+  https://opencode.ai/docs/console/go/,
+  https://openrouter.ai/docs/api_reference/authentication.md,
+  https://openrouter.ai/docs/quickstart.md.
 
 ### 2026-12-03 — Provider documentation notices reviewed; no runtime migration
 

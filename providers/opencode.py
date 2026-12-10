@@ -6,7 +6,7 @@
 Shared by both: the client-specific User-Agent, the per-conversation
 ``x-opencode-session`` header and the reasoning_content fallback. Free-model
 discovery is Zen-only: Go serves the plan's catalog, free variants included, so
-nothing is filtered there.
+only chat-capable models are advertised there.
 
 The session header stays mandatory for third-party clients: without it the Go
 base answers ``400 MissingSessionID`` (re-verified 2026-11-18; the 2026-10-18
@@ -118,7 +118,9 @@ def _free_models_advertised() -> bool:
     return os.getenv('OPENCODE_ADVERTISE_FREE_MODELS', '').strip() == '1'
 
 NOTIFY_EMAIL = 'harald.weiss@wolfinisoftware.de'
-_FREE_CACHE_FILE = '/tmp/opencode_free_models.json'
+# Separate from the old mixed-type cache so native-only free IDs cannot survive
+# an upgrade as chat failover candidates.
+_FREE_CACHE_FILE = '/tmp/opencode_free_chat_models.json'
 _FREE_CACHE_TTL = 86400
 
 
@@ -134,13 +136,23 @@ def _send_notification(subject: str, body: str) -> None:
         logger.warning('Failed to send notification: %s', e)
 
 
+def _is_chat_model(model) -> bool:
+    """Exclude declared native-only types; keep legacy metadata-free entries.
+
+    Inference catalogs can omit models.dev metadata during an upstream outage.
+    OpenAI's SDK preserves the optional OpenCode ``type`` as an extra field.
+    """
+    kind = getattr(model, 'type', None)
+    return not isinstance(kind, str) or not kind or kind == 'chat'
+
+
 def refresh_free_models(client: OpenAI) -> list[str]:
     """Fetch current free models from API, compare with previous state,
     notify about additions AND removals, update cache."""
     raw = client.models.list()
     free_models = sorted(
         m.id for m in raw
-        if m.id.endswith('-free') or m.id == 'big-pickle'
+        if _is_chat_model(m) and (m.id.endswith('-free') or m.id == 'big-pickle')
     )
 
     old = set()
@@ -270,7 +282,10 @@ class OpencodeClient(BaseClient):
 
     def get_models(self) -> list[str]:
         try:
-            all_models = sorted(m.id for m in self._models_client.models.list().data)
+            all_models = sorted(
+                m.id for m in self._models_client.models.list().data
+                if _is_chat_model(m)
+            )
             if self._free_only:
                 if self._hide_locked_free_models and not _free_models_advertised():
                     logger.info(
