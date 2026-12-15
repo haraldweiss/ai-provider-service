@@ -390,6 +390,12 @@ setzen; andere Overrides erhalten. Erst dann aktivieren:
 sudo docker compose up -d --no-build --force-recreate ai-provider
 ```
 
+Die installierte `deploy/ai-provider-docker.service` muss beim Boot **beide**
+Compose-Dateien explizit mit `-f` laden. Ein einzelnes `-f docker-compose.yml`
+berücksichtigt den SHA-Pin im Override nicht. Die Unit verlangt die Override-
+Datei und startet mit `--no-build --pull never`; nach einem Unit-Update
+`systemctl daemon-reload` ausführen und `systemctl show -p ExecStart` prüfen.
+
 Env-Datei und `SERVICE_TOKEN` bleiben erhalten. Nachher effektive Image-ID,
 Container-/DB-Health, unveränderte Mounts/Ports/Runtime-Konfiguration und
 öffentliche `/health`-Antwort prüfen. Das Image enthält die gepinnte
