@@ -383,6 +383,31 @@ If a sibling repo is touched in the same session (`wolfini_de_web`, `KI-Usage-Tr
 
 ## 7. Handoff zone
 
+### 2026-12-15 — SDK maintenance, documentation review and boot image pin
+
+- Reviewed and merged #98/#99/#100, final application source `e718a3a`.
+  Resolved adjacent SDK-floor conflict in `0bc212f`; fresh CI and independent
+  review pass. Native candidate resolves OpenAI 3.69.1, Anthropic 2.21.0 and
+  SQLAlchemy 2.1.10. Full native network-isolated suite: 728 passed, 86.46%
+  coverage; crypto/image/boot gates and pip check pass. Cryptography remains
+  51.0.1 with static OpenSSL 3.5.9.
+- Image `localhost/ai-provider:e718a3a` =
+  `sha256:8c8da9d4575c4107734952c20b2f68ec2d583c4c7afe85c671a4832fa4017660`
+  deployed through the established rollback transaction with env, mounts,
+  ports and runtime preserved. Private consistent SQLite backup and original
+  image/config/runtime receipts: `/root/dependabot-20261215/` (root-only).
+- Today's OpenRouter quickstart prose/link notice needs no adapter change.
+  Existing Bearer/base/attribution/chat-endpoint filtering and latest aliases
+  remain compatible. Documentation monitor 06:17 UTC: 13 sources, no errors.
+- A separate VPS Monitor reboot request interrupted closeout at 06:33 UTC.
+  Provider returned healthy on the same candidate image, zero restarts.
+  Discovered the Docker system unit supplied only the base Compose file,
+  bypassing the separately maintained override. Unit now explicitly loads
+  both files, requires the pin file and forbids build/pull on startup.
+  Preserve that rule; do not rely on mutable `latest` for boot selection.
+- Cross-project report:
+  [wolfini_de_web maintenance record](https://github.com/haraldweiss/wolfini_de_web/blob/main/docs/security-review-2026-12-15.md).
+
 ### 2026-12-10 — Mixed OpenCode catalog fix and documentation review
 
 - Reviewed the provider-doc notices through 2026-12-10 against official docs.
