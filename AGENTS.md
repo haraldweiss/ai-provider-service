@@ -233,6 +233,13 @@ When integrating a new provider, check their documentation for app attribution o
   (`[{id, name, input}]`), a `stop_reason`, and any `cost_usd` the provider
   reported. `providers/response_metadata.py` provides `completion_metadata()` and
   `reported_cost()`; clients layer them into their result dict.
+- The OpenAI-compatible facade must preserve that model in JSON and every SSE
+  chunk, including tool/finish chunks. Prefer balance-failover metadata, then
+  upstream model, then dispatcher-selected model; qualify it with the serving
+  provider (`via`), avoiding a duplicate prefix. Only echo the requested ID when
+  no usable model metadata exists. A `~latest` alias can resolve to an older
+  version under upstream provider/data policies; do not infer the served version
+  from the alias or relax the Free-only catalog allowlist.
 - This is what makes tool calls work for OpenAI-compatible clients on *all*
   providers (`openai`, `openrouter`, `opencode`, `zai`, `cline`, `custom`,
   `mammouth`, `omlx`): `api/openai_api._openai_tool_calls()` reads
@@ -382,6 +389,21 @@ If a sibling repo is touched in the same session (`wolfini_de_web`, `KI-Usage-Tr
 ---
 
 ## 7. Handoff zone
+
+### 2026-12-16 — Latest-alias documentation review exposed facade model loss
+
+- Reviewed December 15 OpenRouter quickstart notices and current latest-alias
+  policy. The client already preserves upstream metadata, but the OpenAI facade
+  replaced it with the requested ID. Fixed JSON and all SSE chunks to report the
+  serving provider/model, including provider and balance fallbacks; requests and
+  Free-only authorization stay unchanged.
+- Added 12 regression cases (JSON/SSE): upstream resolution, existing prefix,
+  balance fallback, provider fallback, invalid metadata, and no metadata. The
+  old API fails ten cases; fixed focused suite passes 101 tests in an isolated
+  native Python 3.12 container with no network or production mounts/credentials.
+- Cross-repository inventory: all 11 owned repositories, zero open security
+  alerts/PRs; mail-client #59 still awaits stable IMAP 3. Bewerbung review and
+  final rollout evidence are recorded in the sibling Wolfini maintenance report.
 
 ### 2026-12-15 — SDK maintenance, documentation review and boot image pin
 

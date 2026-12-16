@@ -2,6 +2,7 @@
 """Tests for OpenAI API endpoint /v1/chat/completions."""
 
 import json
+import pytest
 
 def test_list_models_is_generated_from_available_provider_models(app, client, monkeypatch):
     from config import Config
@@ -53,6 +54,45 @@ def test_list_models_is_generated_from_available_provider_models(app, client, mo
     assert r.status_code == 200
     model_ids = [m['id'] for m in r.json['data']]
     assert model_ids == ['ollama/ornith:latest', 'ollama/qwen3.6:latest']
+
+
+@pytest.mark.parametrize('stream', [False, True])
+@pytest.mark.parametrize('metadata,via,dispatched,expected', [
+    ({'model': 'openai/concrete-version'}, 'openrouter', '~openai/family-latest',
+     'openrouter/openai/concrete-version'),
+    ({'model': 'openrouter/openai/concrete-version'}, 'openrouter', 'alias',
+     'openrouter/openai/concrete-version'),
+    ({'model': 'original', 'balance_failover_model': 'replacement-free'},
+     'opencode', 'original', 'opencode/replacement-free'),
+    ({}, 'ollama', 'local:latest', 'ollama/local:latest'),
+    ({'model': 123}, 'openrouter', 'resolved', 'openrouter/resolved'),
+    ({}, 'openrouter', None, 'openrouter/~openai/family-latest'),
+])
+def test_chat_reports_served_model(app, client, monkeypatch, stream, metadata,
+                                 via, dispatched, expected):
+    from config import Config
+    import api.openai_api as openai_api
+
+    monkeypatch.setattr(Config, 'ADMIN_TOKEN', 'admin-test-token')
+    monkeypatch.setattr(Config, 'ADMIN_USER_ID', 'harald')
+    monkeypatch.setattr(openai_api, 'dispatch', lambda **kwargs: {
+        'via': via, 'model': dispatched,
+        'result': {**metadata, 'content': [{'text': 'hello'}],
+                   'tool_calls': [{'id': 'call_1', 'name': 'lookup', 'input': {}}]},
+    })
+    response = client.post('/v1/chat/completions', json={
+        'model': 'openrouter/~openai/family-latest',
+        'messages': [{'role': 'user', 'content': 'hello'}], 'stream': stream,
+    }, headers={'Authorization': 'Bearer admin-test-token'})
+
+    assert response.status_code == 200
+    if stream:
+        events = [json.loads(line[6:]) for line in response.data.decode().splitlines()
+                  if line.startswith('data: ') and line != 'data: [DONE]']
+        assert len(events) == 4  # role, text, tool call, finish
+        assert {event['model'] for event in events} == {expected}
+    else:
+        assert response.json['model'] == expected
 
 
 def test_parse_wolfinichat_model_routes_to_ollama_with_origin():
