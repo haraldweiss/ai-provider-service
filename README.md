@@ -131,6 +131,19 @@ self.client = OpenAI(
 Unser Chat-Adapter behält daher seine bestehende API. Bearer-Authentifizierung
 und App-Header entsprechen weiterhin der aktuellen Dokumentation.
 
+**Dokumentationsreview (2026-12-16):** OpenRouters `~author/family-latest`-Aliase
+verfolgen neue Releases; Provider- und Datenrichtlinien können eine ältere
+Version auswählen. Für reproduzierbare Ergebnisse eine konkrete Modell-ID
+pinnen. Die OpenAI-kompatible Gateway-Antwort meldet im Feld `model` jetzt das
+tatsächlich bediente Modell mit Gateway-Providerpräfix, auch in allen SSE-Chunks
+und nach einem Fallback (z. B. `openrouter/openai/<konkrete-version>`).
+Priorität: Balance-Failover-Modell, Upstream-Modell, vom Dispatcher gewähltes
+Modell; ohne diese Angaben bleibt die angefragte ID erhalten. Der Alias wird
+unverändert an den Provider gesendet. Aliase sind keine Zusage kostenloser
+Inferenz; der Free-only-Zugang bleibt auf bestätigte kostenlose Katalogeinträge
+beschränkt. Quellen: [Quickstart](https://openrouter.ai/docs/quickstart.md),
+[Latest Model Resolution](https://openrouter.ai/docs/guides/features/latest-resolution.md).
+
 **Dokumentationsreview (2026-11-24):** `X-OpenRouter-Categories` akzeptiert nur
 die dokumentierten Marketplace-Werte (`cli-agent`, `general-chat`,
 `cloud-agent`, …); unbekannte Werte werden **stillschweigend verworfen**, ein
