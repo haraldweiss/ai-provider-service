@@ -5,6 +5,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# Exercise retained legacy Cline support explicitly. Production defaults off;
+# test_cline_disabled verifies the default in fresh processes without this opt-in.
+os.environ['CLINE_ENABLED'] = 'true'
+
 import pytest
 from sqlalchemy.pool import StaticPool
 from app import create_app

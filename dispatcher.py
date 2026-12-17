@@ -137,6 +137,8 @@ def _load_config(user_id: str, provider_id: str) -> Optional[dict]:
     sichtbar. Inferenz braucht den System-Key (OPENROUTER_API_KEY) im
     free-only Modus; ein eigener Key schaltet Paid-Modelle frei.
     """
+    if provider_id not in PROVIDER_REGISTRY:
+        return None
     pc = ProviderConfig.query.filter_by(user_id=user_id, provider_id=provider_id).first()
     if pc:
         return pc.get_config()
