@@ -38,6 +38,10 @@ PROVIDER_DOC_SOURCES = [
      'url': 'https://docs.cline.bot/api/models'},
 ]
 
+if not Config.CLINE_ENABLED:
+    PROVIDER_DOC_SOURCES = [source for source in PROVIDER_DOC_SOURCES
+                            if not source['id'].startswith('cline-')]
+
 # Lines containing any of these terms describe a client rule we implement.
 RULE_WATCH_TERMS = (
     'user-agent',

@@ -107,6 +107,8 @@ class Config:
     # Cline has no shared server key: each user configures their own Bearer
     # API key via ProviderConfig. The base URL is overridable for self-hosted
     # or proxied Cline-compatible endpoints.
+    # Hosted Cline is winding down; opt in only after a new account review.
+    CLINE_ENABLED = os.getenv('CLINE_ENABLED', 'false').lower() == 'true'
     CLINE_BASE_URL = os.getenv('CLINE_BASE_URL', 'https://api.cline.bot/api/v1')
     CLINE_API_KEY = os.getenv('CLINE_API_KEY', '')
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 from typing import Optional
 from providers.base import BaseClient
+from config import Config
 
 
 PROVIDER_REGISTRY = {
@@ -93,6 +94,11 @@ PROVIDER_REGISTRY = {
 }
 
 
+# Bind the advertised registry at process startup; changing this needs recreation.
+if not Config.CLINE_ENABLED:
+    PROVIDER_REGISTRY.pop('cline', None)
+
+
 def provider_supports_personal_key(provider_id: str) -> bool:
     return bool(PROVIDER_REGISTRY.get(provider_id, {}).get('personal_api_key'))
 
@@ -103,6 +109,8 @@ def get_client(provider_id: str, config: Optional[dict] = None) -> BaseClient:
     `config` enthält die provider-spezifischen Felder (api_key, api_endpoint, ...).
     Für System-Provider (Claude, Ollama) wird Config aus Environment gezogen.
     """
+    if provider_id == 'cline' and not Config.CLINE_ENABLED:
+        raise ValueError('Cline provider is disabled')
     config = config or {}
 
     if provider_id == 'claude':

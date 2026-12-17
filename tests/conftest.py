@@ -5,6 +5,10 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+# Exercise retained legacy Cline support explicitly. Production defaults off;
+# test_cline_disabled verifies the default in fresh processes without this opt-in.
+os.environ['CLINE_ENABLED'] = 'true'
+
 import pytest
 from sqlalchemy.pool import StaticPool
 from app import create_app
@@ -30,6 +34,17 @@ import providers.ollama    # noqa: F401, E402
 import providers.zai       # noqa: F401, E402
 import pricing            # noqa: F401, E402
 import model_cache        # noqa: F401, E402
+
+
+@pytest.fixture(autouse=True)
+def _restore_config_class():
+    """Reload tests must not replace Config for later dynamic imports."""
+    import config
+    original = config.Config
+    try:
+        yield
+    finally:
+        config.Config = original
 
 
 @pytest.fixture(autouse=True)
