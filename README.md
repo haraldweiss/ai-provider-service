@@ -13,7 +13,7 @@ Die aktuelle Open-WebUI-Betriebsanleitung ist dort verlinkt.
 
 ## Features
 
-- **10 Provider** out of the box: Claude, Ollama, oMLX, OpenAI, Mammouth, Custom (OpenAI-kompatibel), opencode.ai (Zen), opencode.ai (Go), z.ai (GLM), Cline (api.cline.bot)
+- **Provider integrations** (Cline disabled by default; see retirement note below): Claude, Ollama, oMLX, OpenAI, Mammouth, Custom (OpenAI-kompatibel), opencode.ai (Zen), opencode.ai (Go), z.ai (GLM), Cline (api.cline.bot)
 - **Provider App Attribution Headers**: Alle Provider-Clients senden App-Identifikations-Header für Rankings, Tracking und Compliance (siehe Abschnitt "Provider App Attribution Headers" unten)
 - **Region-Lock Filter**: China-only z.ai Endpoint (`zai/glm-*`) wird per Default von `/v1/models` ausgeschlossen und blockt direkte Dispatch-Calls. GLM-Modelle via globale Gateways (opencode, cline, ollama) bleiben verfügbar. Konfigurierbar via `EXCLUDE_REGION_LOCKED_MODELS` Env-Var.
 - **Server-Key-Allowlist** für zentrale Provider-Keys (Claude, z.ai): der zentrale Key ist nur für gelistete User nutzbar; z.ai ist per Default auf `ADMIN_USER_ID` beschränkt — alle anderen brauchen einen eigenen Key (auch für die kostenlosen GLM-Flash-Modelle)
@@ -202,7 +202,7 @@ Wenn du einen neuen Provider integrierst:
 Der Container enthält kein `/usr/sbin/sendmail`; den alten täglichen
 `flask check-provider-docs`-Cron deshalb nicht für Benachrichtigungen verwenden.
 
-Der Monitor prüft 13 öffentliche Quellen für OpenCode Zen/Go, Cline, OpenAI,
+Der Monitor prüft 11 öffentliche Quellen für OpenCode Zen/Go, OpenAI,
 Claude, OpenRouter, Z.AI, Ollama einschließlich Cloud-Authentifizierung und
 oMLX. Quellen und erwartete API-Merkmale stehen in `SOURCES`. Für Mammouth
 und benutzerdefinierte Endpoints ist noch keine verifizierte API-Doku-Quelle
@@ -1385,7 +1385,7 @@ oracle-vm via Host-Crontab gegen den Docker-Container:
 0 6 * * * docker exec ai-provider flask update-zai-pricing >> /var/log/ai-provider-zai-pricing.log 2>&1
 ```
 
-### Pi: Ollama und Cline Pass
+### Pi: Ollama und Cline Pass (historischer Stand vor der Abschaltung)
 
 Die gepflegte [Pi-Extension](integrations/pi/README.md) kennzeichnet Abo-Modelle
 als `Cline Pass · <model>`; API-IDs bleiben `cline/cline-pass/<model>`.
@@ -1400,38 +1400,46 @@ Direktes Ollama benötigt für Pis `openai-completions` den Base-URL
 `/reload` in Pi ausführen. Neue Ollama-Modelle erhalten konservativ 32768 Tokens
 Kontext; lange Cloud-Chats vor dem Wechsel kompaktieren.
 
-### Cline Modell-Sync + Tägliche Änderungs-Benachrichtigung
+### Cline: disabled after account removal (2026-12-17)
 
-Cline (api.cline.bot) liefert seinen regulären Katalog über `/models`.
-Die separate ClinePass-Liste fehlt dort und wird aus den offiziellen
-[ClinePass-Docs](https://docs.cline.bot/getting-started/clinepass) in
-`pricing_overrides_cline.json` gepflegt und zur Live-Liste ergänzt. Nur Pass-IDs
-werden ergänzt; veraltete bezahlte Aliase bleiben ausgeblendet.
-Nicht-streamende Requests senden `X-Response-Format: openai`.
-Die OSS-Katalog-Werkzeuge bleiben für Review und Preispflege verfügbar:
+The owner removed Cline and requested gateway disablement. `CLINE_ENABLED`
+defaults to `false`: Cline is absent from provider/model/settings lists, stored
+keys cannot load through dispatch, and both the factory and direct adapter
+reject calls before any HTTP request. The retained catalog commands return
+without fetching or notifying while disabled. Existing usage and completed
+queue history remain available for accounting.
 
-- `flask update-cline-catalog` — fetcht den aktuellen OSS-Katalog, parst ihn
-  (pure-Python, kein Node nötig) und **berichtet** neue/geänderte Modelle und den
-  ClinePass-Dedup (non-pass Duplikate, die der Pass kostenlos abdeckt). **Nur mit
-  `--apply` wird die Datei geschrieben** — human-review first, da die Catalog-Keys
-  (interne Provider-Keys wie `alibaba`/`minimax`) von den served Display-Präfixen
-  (`Qwen/...`, `MiniMaxAI/...`) abweichen.
-- `flask check-cline-catalog` — täglicher Job (analog zum opencode Free-Model-
-  Refresh): snapshotet die gepflegte Modellliste nach `.snapshot` (Rotation nach
-  `.prev`), diffet gegen den letzten Stand und **mailt bei jeder Änderung** (neue/
-  entfernte Modelle, Preisänderungen) an `harald.weiss@wolfinisoftware.de`.
+[Cline's announcement](https://cline.bot/) closes new sign-ups on December 16,
+2026; existing credits/ClinePass remain usable until January 15, 2027 and
+subscriptions stop renewing. The source remains Apache 2.0. The acquisition
+does not provide a replacement Replit inference endpoint; do not redirect keys
+or requests there. The owner has already requested a refund; acknowledgement
+is not confirmation of payment.
 
-Täglich ausführen (06:00 UTC, Host-Crontab gegen den Container):
+Oracle's Cline catalog cron is removed. The host documentation monitor now
+watches 11 active sources; Cline auth/models sources are retired. Archive the
+old state before installing the updated monitor. Never advance an active
+source's baseline merely to silence an alert.
 
-```cron
-0 6 * * * docker exec ai-provider flask check-cline-catalog >> /var/log/ai-provider-cline-check.log 2>&1
-```
+Operational retirement: take a consistent SQLite backup, remove only Cline
+provider credentials, revoke its grants, and check references in saved fallback
+fields and consumer settings. Do not copy a Cline credential to another provider
+or introduce paid inference. Preserve usage/queue history and rollback evidence.
+Re-enable only after explicit owner approval and provider/account review:
+`CLINE_ENABLED=true`, recreate the container, then configure a new credential
+and deliberately restore reviewed grants/routes. Old credentials are not restored
+automatically. Restarting alone does not reread environment variables.
 
-**Status:** Auf oracle-vm installiert (root crontab) beim Deploy 2026-08-16
-(`1330f07`). Die `.snapshot`/`.prev`-Dateien liegen neben
-`pricing_overrides_cline.json` (im Container `/app/...`); der erste Lauf seeder
-die Baseline, danach mailt der Job nur bei tatsächlichen Änderungen.
+### Provider documentation review — 2026-12-17
 
+[OpenCode Go](https://opencode.ai/docs/console/go/) removed its Muse Spark
+Contributor privacy-toggle note. Its Go-specific endpoint, stable conversation
+session header and own User-Agent requirements remain compatible with this
+adapter. No routing/privacy setting change is required.
+[OpenRouter authentication](https://openrouter.ai/docs/api_reference/authentication.md)
+now explains one-time key copying. The adapter already passes its selected
+OpenRouter key explicitly; no key rotation or endpoint migration is indicated.
+The December 16 served-model fix remains in place.
 
 ### OpenRouter daily server check
 

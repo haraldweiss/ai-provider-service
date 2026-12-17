@@ -185,7 +185,15 @@ old prices, and must reject incomplete/unreadable rows before overwriting the
 cache. Do not inject historical free-model IDs. Context tiers still collapse to
 one rate per model (last listed tier), pending context-aware pricing support.
 
-**Keeping these rules current:** Host monitor `scripts/check_provider_docs.py` watches 13 public documentation sources (see README). Host Sendmail is required: the gateway container has no sendmail, so the legacy `flask check-provider-docs` cron cannot deliver alerts. Preserve full HTML prose and soft-wrapped Markdown requirements; validate stored/report state and never advance a changed baseline when mail submission fails. Alert on changes, new source/collector failures and recovery; retain good rules on failure. The OpenCode price page also runs through the real pricing parser. Monitor only: no key reads, inference, routing edits or automatic deployments. Mammouth/custom have no configured verified docs source. When alerted, review the relevant provider client and this table. OpenCode's free tier was live-tested on 2026-09-23 against all 9 discovered free models and is still client-locked (`403 FreeTierError`) even with an `opencode/*` User-Agent, so free models stay hidden; set `OPENCODE_ADVERTISE_FREE_MODELS=1` only if the upstream lock lifts.
+**Cline retirement (2026-12-17):** `CLINE_ENABLED` defaults to false. Keep Cline
+out of advertised providers and prevent direct/dispatch adapter calls while
+disabled, even with saved keys or grants. Retain the adapter and accounting
+history; do not replace it with Replit or silently spend on another provider.
+The owner requested disablement after removing the account. Catalog cron and
+Cline auth/models monitor sources are retired; re-enabling requires explicit
+owner approval, account review and container recreation. See README.
+
+**Keeping these rules current:** Host monitor `scripts/check_provider_docs.py` watches 11 active public documentation sources (see README). Host Sendmail is required: the gateway container has no sendmail, so the legacy `flask check-provider-docs` cron cannot deliver alerts. Preserve full HTML prose and soft-wrapped Markdown requirements; validate stored/report state and never advance a changed baseline when mail submission fails. Alert on changes, new source/collector failures and recovery; retain good rules on failure. The OpenCode price page also runs through the real pricing parser. Monitor only: no key reads, inference, routing edits or automatic deployments. Mammouth/custom have no configured verified docs source. When alerted, review the relevant provider client and this table. OpenCode's free tier was live-tested on 2026-09-23 against all 9 discovered free models and is still client-locked (`403 FreeTierError`) even with an `opencode/*` User-Agent, so free models stay hidden; set `OPENCODE_ADVERTISE_FREE_MODELS=1` only if the upstream lock lifts.
 
 **OpenCode inference docs review (2026-11-18, monitor alert):** the Console docs
 moved to `/docs/console/api/inference/` and now describe one base per API family
@@ -381,7 +389,7 @@ If a sibling repo is touched in the same session (`wolfini_de_web`, `KI-Usage-Tr
 | DB | SQLite `/app/data/storage.db`, backed by host bind `/opt/ai-provider-data` → `/app/data`; host database `/opt/ai-provider-data/storage.db` |
 | Ollama tunnels | macOS `launchd` autossh on 3 Macs → `opc@oracle-vm` + host/Compose bridge (see §3.3). Current container env uses `host.docker.internal` endpoints, including ports `11441`, `11434`, and `11440`. Server check: `ss -tln \| grep 1144\\|1143` and `curl 127.0.0.1:<port>/api/tags` |
 | Vault | `VAULT_PATH=/app/data/vault` (container env; `MEMORY_ENABLED=true`). Cache; regen via `flask vault-render --rebuild` inside the container. |
-| Timers | Host: `wolfini-daily-roundup.timer` (daily ~04:02 GMT), plus `ai-provider-summary.timer` (nightly 02:30 UTC, `flask summary-job --period=day --yesterday`) and `ai-provider-vault-render.timer` (2 min after boot, then every 10 min, `flask vault-render --check-stale`) — both run `docker exec ai-provider …` against the container and log to the journal only (re-added 2026-10-12; the IONOS originals died with that host). Host root crontab (oracle-vm) also runs daily jobs against the container: `0 5` `flask refresh-free-models`, `0 6` `flask update-zai-pricing`, `0 6` `flask check-cline-catalog` (Cline model-change notification, added 2026-08-16) (the legacy `30 6` `flask check-provider-docs` entry is superseded by the host documentation monitor below). Server repo git fetch needs `sudo` (pack-object permission quirk); use `sudo git fetch origin && git merge --ff-only origin/main`. |
+| Timers | Host: `wolfini-daily-roundup.timer` (daily ~04:02 GMT), plus `ai-provider-summary.timer` (nightly 02:30 UTC, `flask summary-job --period=day --yesterday`) and `ai-provider-vault-render.timer` (2 min after boot, then every 10 min, `flask vault-render --check-stale`) — both run `docker exec ai-provider …` against the container and log to the journal only (re-added 2026-10-12; the IONOS originals died with that host). Host root crontab (oracle-vm) also runs daily jobs against the container: `0 5` `flask refresh-free-models`, `0 6` `flask update-zai-pricing`, Cline catalog polling removed 2026-12-17 after owner disablement (the legacy `30 6` `flask check-provider-docs` entry is superseded by the host documentation monitor below). Server repo git fetch needs `sudo` (pack-object permission quirk); use `sudo git fetch origin && git merge --ff-only origin/main`. |
 | Apache | Host `httpd` reverse-proxies `:8767` → `ai-admin.wolfinisoftware.de` and `ai-provider-service.wolfinisoftware.de/` (`/etc/httpd/conf.d/`) |
 | Provider documentation monitor | `/etc/cron.d/ai-provider-docs`, **00:17/06:17/12:17/18:17 UTC**. Root-owned `/usr/local/libexec/ai-provider/check_provider_docs.py`; root-only `/var/lib/ai-provider-monitor/provider-docs.json`; log `/var/log/ai-provider-docs-check.log` with 14 daily rotations. Host Python 3.9 + checked host Sendmail, `timeout 600` and `flock`. Retire only the old root `check-provider-docs` entry after a successful seed; preserve/back up all other jobs. No image rebuild/restart for this host utility. |
 | OpenRouter daily monitor | `/etc/cron.d/ai-provider-openrouter`, **02:00 UTC** daily. Root-owned host script `/usr/local/libexec/ai-provider/check_openrouter_models.py`; snapshot `/var/lib/ai-provider-monitor/openrouter.json`; log `/var/log/ai-provider-openrouter-check.log` (daily/14 rotations). Host sendmail alerts on changes/problems/recovery. No ChatGPT dependency. |
@@ -3531,3 +3539,19 @@ explicitly switching them to the verified release. Full procedure:
   loopback HTTP tunnel remains supported. No gateway migration is required.
   Retain opaque Bearer credentials, current bases and authentication.
 - Build, review and live verification evidence will be recorded after checks.
+
+
+### 2026-12-17 — Cline wind-down and documentation review
+
+- Owner requested Cline disablement after account removal. Default-off
+  `CLINE_ENABLED` removes discovery and blocks factory/direct calls; saved
+  Cline configs cannot load through dispatch. Catalog commands skip HTTP/mail.
+  Historical adapter tests explicitly opt in; retirement tests cover default
+  startup, authenticated discovery, saved-key dispatch and catalog skip paths.
+- Host docs monitor retires two Cline sources (11 active remain). Preserve its
+  previous state and review active-source changes independently. OpenCode's
+  removed Muse Spark note and OpenRouter's one-time key-copy advice require
+  no endpoint, header or credential change. No Replit migration is authorized.
+- Live retirement and exact validation receipts are recorded in the sibling
+  wolfini_de_web security review for 2026-12-17. Do not infer deployment from
+  this entry alone. Retain history; never restore the entire DB on code rollback.
