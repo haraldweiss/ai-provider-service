@@ -37,6 +37,17 @@ import model_cache        # noqa: F401, E402
 
 
 @pytest.fixture(autouse=True)
+def _restore_config_class():
+    """Reload tests must not replace Config for later dynamic imports."""
+    import config
+    original = config.Config
+    try:
+        yield
+    finally:
+        config.Config = original
+
+
+@pytest.fixture(autouse=True)
 def _reset_model_cache():
     """Leert den /v1/models-Async-Cache vor+nach jedem Test, damit Tests,
     die get_client/_load_config monkeypatchen, nicht durch Cache-Einträge

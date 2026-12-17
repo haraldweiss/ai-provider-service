@@ -1413,8 +1413,7 @@ queue history remain available for accounting.
 2026; existing credits/ClinePass remain usable until January 15, 2027 and
 subscriptions stop renewing. The source remains Apache 2.0. The acquisition
 does not provide a replacement Replit inference endpoint; do not redirect keys
-or requests there. The owner has already requested a refund; acknowledgement
-is not confirmation of payment.
+or requests there.
 
 Oracle's Cline catalog cron is removed. The host documentation monitor now
 watches 11 active sources; Cline auth/models sources are retired. Archive the
