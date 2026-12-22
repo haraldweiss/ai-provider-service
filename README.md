@@ -1649,3 +1649,9 @@ CI also checks the existing runtime user, entrypoint and ports. Future incompati
 cryptography bounds deliberately fail the build until this recipe is reviewed.
 Build and migration commands, prerequisites and rollback constraints are in
 [security/cryptography/README.md](security/cryptography/README.md).
+
+
+Dependency maintenance on 2026-12-22 raises the reviewed SDK and telemetry
+minimums while preserving their major upper bounds and the static OpenSSL
+3.5.9 build. Operational validation and deployment evidence are recorded in
+[the maintenance report](https://github.com/haraldweiss/wolfini_de_web/blob/main/docs/security-maintenance-2026-12-22.md).
