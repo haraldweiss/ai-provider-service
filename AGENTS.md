@@ -3555,3 +3555,15 @@ explicitly switching them to the verified release. Full procedure:
 - Live retirement and exact validation receipts are recorded in the sibling
   wolfini_de_web security review for 2026-12-17. Do not infer deployment from
   this entry alone. Retain history; never restore the entire DB on code rollback.
+
+
+### 2026-12-22 — SDK and telemetry dependency maintenance
+
+- Consolidates the remaining adjacent-line Dependabot #105/#106/#107 changes
+  after reviewed #108/#109/#110 merges: Anthropic >=2.22.0, OpenAI >=3.73.0,
+  OTEL 1.46.2 / Flask instrumentation 0.67b2. All major upper bounds remain.
+- Ollama local/cloud authentication and OpenRouter quickstart documentation
+  remain compatible with current adapters; no auth or routing migration.
+- Preserve the native cryptography 51.0.1/static OpenSSL 3.5.9 build and
+  immutable-image runtime contract. Native tests, rebuild and rollout receipts
+  are recorded in wolfini_de_web docs/security-maintenance-2026-12-22.md.
