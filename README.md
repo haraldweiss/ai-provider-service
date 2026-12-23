@@ -13,7 +13,7 @@ Die aktuelle Open-WebUI-Betriebsanleitung ist dort verlinkt.
 
 ## Features
 
-- **Provider integrations** (Cline disabled by default; see retirement note below): Claude, Ollama, oMLX, OpenAI, Mammouth, Custom (OpenAI-kompatibel), opencode.ai (Zen), opencode.ai (Go), z.ai (GLM), Cline (api.cline.bot)
+- **Provider integrations** (Cline and oMLX disabled by default; see notes below): Claude, Ollama, oMLX, OpenAI, Mammouth, Custom (OpenAI-kompatibel), opencode.ai (Zen), opencode.ai (Go), z.ai (GLM), Cline (api.cline.bot)
 - **Provider App Attribution Headers**: Alle Provider-Clients senden App-Identifikations-Header für Rankings, Tracking und Compliance (siehe Abschnitt "Provider App Attribution Headers" unten)
 - **Region-Lock Filter**: China-only z.ai Endpoint (`zai/glm-*`) wird per Default von `/v1/models` ausgeschlossen und blockt direkte Dispatch-Calls. GLM-Modelle via globale Gateways (opencode, cline, ollama) bleiben verfügbar. Konfigurierbar via `EXCLUDE_REGION_LOCKED_MODELS` Env-Var.
 - **Server-Key-Allowlist** für zentrale Provider-Keys (Claude, z.ai): der zentrale Key ist nur für gelistete User nutzbar; z.ai ist per Default auf `ADMIN_USER_ID` beschränkt — alle anderen brauchen einen eigenen Key (auch für die kostenlosen GLM-Flash-Modelle)
@@ -202,9 +202,10 @@ Wenn du einen neuen Provider integrierst:
 Der Container enthält kein `/usr/sbin/sendmail`; den alten täglichen
 `flask check-provider-docs`-Cron deshalb nicht für Benachrichtigungen verwenden.
 
-Der Monitor prüft 11 öffentliche Quellen für OpenCode Zen/Go, OpenAI,
-Claude, OpenRouter, Z.AI, Ollama einschließlich Cloud-Authentifizierung und
-oMLX. Quellen und erwartete API-Merkmale stehen in `SOURCES`. Für Mammouth
+Der Monitor prüft 10 aktive öffentliche Quellen für OpenCode Zen/Go, OpenAI,
+Claude, OpenRouter, Z.AI und Ollama einschließlich Cloud-Authentifizierung.
+oMLX ist inaktiv; seine Quellendefinition bleibt in `INACTIVE_SOURCES` erhalten.
+Aktive Quellen und erwartete API-Merkmale stehen in `SOURCES`. Für Mammouth
 und benutzerdefinierte Endpoints ist noch keine verifizierte API-Doku-Quelle
 hinterlegt. Neue Provider mit öffentlicher API-Doku hier ergänzen.
 
@@ -730,7 +731,28 @@ Lokales `ollama` bleibt immer sichtbar. Die Response enthält zusätzlich
 Clients einen Hinweis wie "mehr Provider nach Hinterlegen eines API-Keys"
 anzeigen können, ohne Keys oder interne Fehlerdetails offenzulegen.
 
-### oMLX (MacBook)
+### oMLX (MacBook, inactive since 2026-12-23)
+
+The owner is no longer using oMLX. `OMLX_ENABLED` defaults to `false`:
+provider/model/settings discovery and health polling exclude it, and factory
+and direct-adapter calls reject it even with saved settings or a supplied key.
+The host documentation monitor excludes oMLX from its ten active sources;
+its source definition remains in `INACTIVE_SOURCES`. Archive the old monitor
+snapshot before installing the updated host script; retain that archive as
+history rather than replacing active-source baselines to silence notices.
+
+Keep `OMLX_BASE_URL`, `OMLX_API_KEY`, encrypted per-user configurations,
+grants, usage and queue history, plus the tunnel/bridge configuration. This
+change deletes none of them and does not migrate requests to another provider.
+To reactivate after owner approval, check the MacBook service/tunnel and current
+API contract, set `OMLX_ENABLED=true`, and recreate the gateway container.
+Review retained grants/routes and pending queue entries before activation:
+normal expiry still applies while inactive, and a later health recovery may
+drain pending requests. Restore the oMLX source from `INACTIVE_SOURCES` to
+`SOURCES` and install the host monitor if documentation watching is wanted.
+Restarting an existing container does not reread its environment file.
+
+Retained connection reference:
 
 oMLX is a separate, OpenAI-compatible Apple-Silicon backend. Its server stays
 on MacBook loopback (`127.0.0.1:8000`) and reaches Oracle through a dedicated
@@ -738,8 +760,9 @@ reverse-SSH port `11442`; the Oracle `ai-provider-omlx-11442` socat bridge
 exposes it only to Docker. The container uses
 `OMLX_BASE_URL=http://host.docker.internal:11442/v1`. `OMLX_API_KEY` is an
 opaque server secret stored only in `/etc/ai-provider/ai-provider.env`, never
-in the repository. Enable it for shared access explicitly with
-`UNGATED_PROVIDERS=ollama,omlx`; otherwise use an admin grant.
+in the repository. After deliberate reactivation, shared access can use
+`UNGATED_PROVIDERS=ollama,omlx`; otherwise use an admin grant. Neither setting
+can bypass `OMLX_ENABLED=false`.
 
 ### Configs
 
@@ -1416,7 +1439,7 @@ does not provide a replacement Replit inference endpoint; do not redirect keys
 or requests there.
 
 Oracle's Cline catalog cron is removed. The host documentation monitor now
-watches 11 active sources; Cline auth/models sources are retired. Archive the
+watches 10 active sources; Cline auth/models and oMLX sources are inactive. Archive the
 old state before installing the updated monitor. Never advance an active
 source's baseline merely to silence an alert.
 

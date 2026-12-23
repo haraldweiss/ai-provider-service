@@ -97,6 +97,8 @@ PROVIDER_REGISTRY = {
 # Bind the advertised registry at process startup; changing this needs recreation.
 if not Config.CLINE_ENABLED:
     PROVIDER_REGISTRY.pop('cline', None)
+if not Config.OMLX_ENABLED:
+    PROVIDER_REGISTRY.pop('omlx', None)
 
 
 def provider_supports_personal_key(provider_id: str) -> bool:
@@ -111,6 +113,8 @@ def get_client(provider_id: str, config: Optional[dict] = None) -> BaseClient:
     """
     if provider_id == 'cline' and not Config.CLINE_ENABLED:
         raise ValueError('Cline provider is disabled')
+    if provider_id == 'omlx' and not Config.OMLX_ENABLED:
+        raise ValueError('oMLX provider is disabled')
     config = config or {}
 
     if provider_id == 'claude':

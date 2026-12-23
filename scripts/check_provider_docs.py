@@ -36,6 +36,9 @@ SOURCES = [
      'format': 'markdown', 'anchor': '11434/api'},
     {'id': 'ollama-auth', 'url': 'https://docs.ollama.com/api/authentication.md',
      'format': 'markdown', 'anchor': 'authentication'},
+]
+# Retained for deliberate reactivation; the collector only uses SOURCES.
+INACTIVE_SOURCES = [
     {'id': 'omlx', 'url': 'https://raw.githubusercontent.com/jundot/omlx/main/README.md',
      'format': 'markdown', 'anchor': '/v1/chat/completions'},
 ]

@@ -56,7 +56,10 @@ If `user.email` is unset, empty, or contains `@anthropic` / `@example.com` — *
 - ✅ Use thread pool or async for parallel health checks
 - ❌ Serial `for provider in providers: health_check(provider)` — blocks the gateway
 
-### 3.4.1 oMLX is a separate authenticated MacBook backend
+### 3.4.1 oMLX is a separate authenticated MacBook backend (currently inactive)
+- Owner disabled oMLX on 2026-12-23. `OMLX_ENABLED` defaults to false; keep it absent from provider/model/settings discovery, health polling and active host documentation sources. Factory/direct calls must reject it even with saved credentials.
+- Preserve its endpoint/key, encrypted per-user settings, grants, usage/queue history and tunnel/bridge configuration. Do not copy the Cline credential/grant deletion procedure for oMLX.
+- Reactivation requires explicit owner approval, backend/tunnel compatibility checks, `OMLX_ENABLED=true` and container recreation. Review retained grants/routes and pending queue entries first; normal queue expiry remains active and later health recovery may drain pending work. Restore the retained `INACTIVE_SOURCES` entry to active docs monitoring deliberately. See README oMLX section.
 - oMLX runs only on the MacBook at `127.0.0.1:8000`; it is not an Ollama endpoint and must use its OpenAI-compatible `/v1` API.
 - Its reverse-SSH forward is Oracle `127.0.0.1:11442`, bridged for Docker by `ai-provider-omlx-11442.service` (`172.17.0.1:11442 → 127.0.0.1:11442`). The container endpoint is `http://host.docker.internal:11442/v1`.
 - `OMLX_API_KEY` is opaque: store it only in root-owned `/etc/ai-provider/ai-provider.env`; never log, commit, render, or pass it in a shell command line. Do not disable oMLX authentication to avoid distributing this key.
@@ -193,7 +196,7 @@ The owner requested disablement after removing the account. Catalog cron and
 Cline auth/models monitor sources are retired; re-enabling requires explicit
 owner approval, account review and container recreation. See README.
 
-**Keeping these rules current:** Host monitor `scripts/check_provider_docs.py` watches 11 active public documentation sources (see README). Host Sendmail is required: the gateway container has no sendmail, so the legacy `flask check-provider-docs` cron cannot deliver alerts. Preserve full HTML prose and soft-wrapped Markdown requirements; validate stored/report state and never advance a changed baseline when mail submission fails. Alert on changes, new source/collector failures and recovery; retain good rules on failure. The OpenCode price page also runs through the real pricing parser. Monitor only: no key reads, inference, routing edits or automatic deployments. Mammouth/custom have no configured verified docs source. When alerted, review the relevant provider client and this table. OpenCode's free tier was live-tested on 2026-09-23 against all 9 discovered free models and is still client-locked (`403 FreeTierError`) even with an `opencode/*` User-Agent, so free models stay hidden; set `OPENCODE_ADVERTISE_FREE_MODELS=1` only if the upstream lock lifts.
+**Keeping these rules current:** Host monitor `scripts/check_provider_docs.py` watches 10 active public documentation sources (see README). Host Sendmail is required: the gateway container has no sendmail, so the legacy `flask check-provider-docs` cron cannot deliver alerts. Preserve full HTML prose and soft-wrapped Markdown requirements; validate stored/report state and never advance a changed baseline when mail submission fails. Alert on changes, new source/collector failures and recovery; retain good rules on failure. The OpenCode price page also runs through the real pricing parser. Monitor only: no key reads, inference, routing edits or automatic deployments. Mammouth/custom have no configured verified docs source. When alerted, review the relevant provider client and this table. OpenCode's free tier was live-tested on 2026-09-23 against all 9 discovered free models and is still client-locked (`403 FreeTierError`) even with an `opencode/*` User-Agent, so free models stay hidden; set `OPENCODE_ADVERTISE_FREE_MODELS=1` only if the upstream lock lifts.
 
 **OpenCode inference docs review (2026-11-18, monitor alert):** the Console docs
 moved to `/docs/console/api/inference/` and now describe one base per API family
@@ -3567,3 +3570,18 @@ explicitly switching them to the verified release. Full procedure:
 - Preserve the native cryptography 51.0.1/static OpenSSL 3.5.9 build and
   immutable-image runtime contract. Native tests, rebuild and rollout receipts
   are recorded in wolfini_de_web docs/security-maintenance-2026-12-22.md.
+
+
+### 2026-12-23 — oMLX disabled with configuration and history retained
+
+- Owner requested disabling the unused oMLX backend and active monitoring.
+  Default-off `OMLX_ENABLED` removes discovery/health polling and rejects
+  factory/direct adapter calls, including saved-key/override paths.
+- Host docs monitor keeps ten active sources; oMLX's source definition remains
+  in `INACTIVE_SOURCES`. Preserve the previous native snapshot before install.
+- No endpoint/key, encrypted settings, grants, accounting or queue history is
+  deleted. Tunnel/bridge definitions remain available. Reactivation procedure
+  and pending-queue caveat are documented in the README oMLX section.
+- Local verification: 751 tests pass / 86.70% coverage, focused retirement
+  and adapter/monitor suite 40 passes, Ruff and diff checks pass. Independent
+  Python review approves. Native image/CI and live rollout receipts follow.
