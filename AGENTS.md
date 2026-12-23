@@ -3582,6 +3582,20 @@ explicitly switching them to the verified release. Full procedure:
 - No endpoint/key, encrypted settings, grants, accounting or queue history is
   deleted. Tunnel/bridge definitions remain available. Reactivation procedure
   and pending-queue caveat are documented in the README oMLX section.
-- Local verification: 751 tests pass / 86.70% coverage, focused retirement
-  and adapter/monitor suite 40 passes, Ruff and diff checks pass. Independent
-  Python review approves. Native image/CI and live rollout receipts follow.
+- Verification: local751/86.70%, native Python3.12 751/86.78%, focused40,
+  ten native negative build gates, Ruff/diff and all exact-head CI checks pass.
+  Independent Python and end-to-end/operational reviews approve.
+- Merged [#112](https://github.com/haraldweiss/ai-provider-service/pull/112)
+  as `2df60044`; native tested image `sha256:c48e065a2981b6b018fc05637c12a760f0ddffa7f3a094a34e19ba79e3582529`
+  is live healthy/zero restarts. Guarded transaction complete, full runtime
+  contract preserved, four source hashes match, future Compose image pin updated.
+  oMLX discovery/models0, direct request400; retained key and all7 grants/46
+  usage rows match preservation checks. No oMLX config/fallback/queue rows
+  existed. Local-only JSON/SSE chats preserve the actual Oracle Ollama model.
+- Installed host monitor matches committed SHA256 `352d0954743f40b9247e36fad8317094269a167df656329a0e3808102c7943b0`:
+  ten active sources/zero errors/zero notifications; old snapshot archived.
+  Public gateway/site/chat200. Private receipts/consistent backup:
+  `/root/omlx-disable-20261223/`. Predecessor
+  `ai-provider-pre-crypto-omlx-20261223` stopped/restart=no. Stop candidate before
+  rollback; never restore a live DB automatically. Adopt the final reviewed
+  documentation merge and retain check-only baseline output.

@@ -752,6 +752,18 @@ drain pending requests. Restore the oMLX source from `INACTIVE_SOURCES` to
 `SOURCES` and install the host monitor if documentation watching is wanted.
 Restarting an existing container does not reread its environment file.
 
+Deployment verified on 2026-12-23 after [PR #112](https://github.com/haraldweiss/ai-provider-service/pull/112)
+merged as `2df60044`. The native image `c48e065a2981…` is healthy with zero
+restarts and the original runtime contract; provider/model discovery excludes
+oMLX and its requests return 400. The existing key, seven grants and 46 usage
+records are retained. The installed host monitor has ten healthy active sources
+and sends no notice for unchanged rules; its old snapshot is archived. Native
+751 tests/86.78% coverage, isolated boot, crypto/image gates, live local JSON/SSE
+and public health checks pass. Evidence and consistent backup are private on
+Oracle at `/root/omlx-disable-20261223/`; the stopped predecessor is
+`ai-provider-pre-crypto-omlx-20261223` with restart disabled. Stop the candidate
+before rollback and preserve the current database.
+
 Retained connection reference:
 
 oMLX is a separate, OpenAI-compatible Apple-Silicon backend. Its server stays
