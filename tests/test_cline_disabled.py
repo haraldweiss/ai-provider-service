@@ -92,5 +92,5 @@ def test_host_monitor_has_no_retired_sources():
     spec = importlib.util.spec_from_file_location('retirement_monitor', script)
     monitor = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(monitor)
-    assert len(monitor.SOURCES) == 11
+    assert len(monitor.SOURCES) == 10
     assert not any(s['id'].startswith('cline-') for s in monitor.SOURCES)

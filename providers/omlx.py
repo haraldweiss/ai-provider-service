@@ -17,6 +17,8 @@ class OmlxClient(BaseClient):
     timeout = 180
 
     def __init__(self, config: dict):
+        if not Config.OMLX_ENABLED:
+            raise ValueError('oMLX provider is disabled')
         self._base_url = (config.get('api_endpoint') or Config.OMLX_BASE_URL).rstrip('/')
         self._api_key = config.get('api_key') or Config.OMLX_API_KEY
         if not self._api_key:
