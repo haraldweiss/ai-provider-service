@@ -1127,12 +1127,24 @@ Damit Pi den Service als OpenAI-kompatiblen Provider nutzen kann:
 Die URL ist `https://ai-provider-service.wolfinisoftware.de/`. Bei lokalem
 Betrieb (`http://localhost:8767`) kann die Extension direkt verbinden.
 
+The Mini now serves `ollama/qwen4-mini:ud-iq3-xxs` (text/tools/thinking,
+8192-token local default); its direct, gateway and structured tool-call probes
+passed. Restart Pi to reload the extension/catalog.
+
+Hardware-specific Qwen4 choices for the M3 Max/36 GB MacBook and M4 Pro/24 GB
+Mac mini are recorded in [the local-model assessment](docs/qwen4-local-models-2026-12-27.md).
+
 **Pi/Ollama context errors:** A terminal chat can succeed while Pi fails because
 Pi also sends project instructions, tool descriptions and conversation history.
 The local Ollama adapter caps its context allocation at **65536 tokens**.
 Recognized native Ollama overflows return HTTP 400 with a safe
 `context_length_exceeded` message containing the request/limit token counts.
 Pi recognizes this signal; other 400 errors retain their existing handling.
+The verified production pool reaches the MacBook/Mini over their configured
+WireGuard addresses (`10.10.0.4` / `10.10.0.2`); historical reverse-SSH ports
+are not the active routes for these two hosts.
+Production uses `OLLAMA_TIMEOUT=170` (health checks stay short) after a measured
+57k-token Qwen4 cold request took 162.8 s, including model load and prefill.
 If the system prompt itself is too large, compacting chat history cannot fix it:
 keep current rules in AGENTS.md and move long historical records into linked
 files with owner approval, then restart Pi to rebuild its system instructions.
