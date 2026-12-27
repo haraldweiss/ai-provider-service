@@ -1127,6 +1127,17 @@ Damit Pi den Service als OpenAI-kompatiblen Provider nutzen kann:
 Die URL ist `https://ai-provider-service.wolfinisoftware.de/`. Bei lokalem
 Betrieb (`http://localhost:8767`) kann die Extension direkt verbinden.
 
+**Pi/Ollama context errors:** A terminal chat can succeed while Pi fails because
+Pi also sends project instructions, tool descriptions and conversation history.
+The local Ollama adapter caps its context allocation at **65536 tokens**.
+Recognized native Ollama overflows return HTTP 400 with a safe
+`context_length_exceeded` message containing the request/limit token counts.
+Pi recognizes this signal; other 400 errors retain their existing handling.
+If the system prompt itself is too large, compacting chat history cannot fix it:
+keep current rules in AGENTS.md and move long historical records into linked
+files with owner approval, then restart Pi to rebuild its system instructions.
+Verify that the exact model is still present in `ollama list` before testing.
+
 ### Image Generation (OpenRouter)
 
 ```

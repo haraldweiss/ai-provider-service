@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -32,6 +33,18 @@ class ProviderRequestError(RuntimeError):
         self.provider_id = provider_id
         self.status_code = status_code
         super().__init__(f'Provider {provider_id} rejected the request (HTTP {status_code})')
+
+
+class ProviderContextLengthError(ProviderRequestError):
+    """A recognized Ollama context overflow, safe for client-side recovery."""
+
+    def __init__(self, provider_id: str, input_tokens: int, context_tokens: int):
+        super().__init__(provider_id, 400)
+        self.args = (
+            f'{self}: context_length_exceeded: request has {input_tokens} tokens; '
+            f'available context is {context_tokens} tokens. Reduce system instructions, '
+            'tool descriptions or conversation history before retrying.',
+        )
 
 
 class ProviderModelUnavailableError(ProviderRequestError):
@@ -72,6 +85,31 @@ def _client_error_status(error: Exception) -> Optional[int]:
         if type(status_code) is int and 400 <= status_code < 500:
             return status_code
     return None
+
+
+def _ollama_context_overflow(error: Exception) -> tuple[int, int] | None:
+    """Extract only token counts from a known native Ollama validation error."""
+    response = getattr(error, 'response', None)
+    if response is None:
+        return None
+    try:
+        body = response.json()
+    except (ValueError, TypeError):
+        return None
+    message = body.get('error') if isinstance(body, dict) else None
+    if not isinstance(message, str):
+        return None
+    match = re.search(
+        r'request \(([0-9]{1,12}) tokens\) exceeds the available context size '
+        r'\(([0-9]{1,12}) tokens\)',
+        message, re.IGNORECASE,
+    )
+    if match is None:
+        return None
+    input_tokens, context_tokens = map(int, match.groups())
+    if not 0 < context_tokens < input_tokens:
+        return None
+    return input_tokens, context_tokens
 
 
 def _is_claude_server_key_allowed(user_id: str) -> bool:
@@ -335,6 +373,10 @@ def _execute(
                 user_id, provider_id, model, None, None,
                 'error', error_message=f'HTTP {status_code}', origin_app=origin_app,
             )
+            if provider_id == 'ollama' and status_code == 400:
+                overflow = _ollama_context_overflow(e)
+                if overflow is not None:
+                    raise ProviderContextLengthError(provider_id, *overflow) from e
             # A model-unavailable 400 means this specific model cannot be served
             # upstream; route to the configured fallback instead of failing.
             if status_code == 400 and _is_model_unavailable(str(e)):

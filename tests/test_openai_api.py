@@ -315,6 +315,47 @@ def test_chat_completions_returns_400_when_provider_rejects_request(app, client,
     }
 
 
+@pytest.mark.parametrize('stream', [False, True])
+def test_ollama_context_overflow_reaches_pi_as_safe_actionable_error(app, client, monkeypatch, stream):
+    """Exercise API -> dispatch -> upstream error, including streaming requests."""
+    import json
+    from unittest.mock import Mock
+    import requests
+    import dispatcher
+    from config import Config
+
+    Config.ADMIN_TOKEN = 'admin-test-token'
+    Config.ADMIN_USER_ID = 'harald'
+    upstream = requests.Response()
+    upstream.status_code = 400
+    upstream._content = json.dumps({
+        'error': 'request (280627 tokens) exceeds the available context size (65536 tokens), '
+                 'try increasing it PRIVATE_UPSTREAM_DETAIL',
+    }).encode()
+    provider = Mock()
+    provider.create_message.side_effect = requests.HTTPError(response=upstream)
+    monkeypatch.setattr(dispatcher, 'get_client', lambda *_: provider)
+    monkeypatch.setattr(dispatcher.health_tracker, 'is_healthy', lambda *_: True)
+
+    response = client.post(
+        '/v1/chat/completions',
+        json={
+            'model': 'ollama/hf.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF:Q4_K_M',
+            'messages': [{'role': 'user', 'content': 'test'}],
+            'stream': stream,
+        },
+        headers={'Authorization': 'Bearer admin-test-token'},
+    )
+
+    assert response.status_code == 400
+    assert response.json['error']['type'] == 'invalid_request'
+    message = response.json['error']['message']
+    assert 'context_length_exceeded' in message
+    assert '280627' in message and '65536' in message
+    assert 'Reduce system instructions' in message
+    assert 'PRIVATE_UPSTREAM_DETAIL' not in message
+
+
 def test_chat_completions_treats_null_max_tokens_as_default(app, client, monkeypatch):
     """max_tokens: null previously crashed with TypeError -> 500."""
     from config import Config

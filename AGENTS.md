@@ -304,6 +304,13 @@ When touching pool routing:
   recorded timeout/5xx; keep `miss_exc` for the "nothing in the pool hosts it" case;
 - keep the per-endpoint 404 log at **debug** level (it reads like a fatal error at
   warning level) and keep the single summary warning before raising;
+- A recognized Ollama context-overflow 400 must remain a request error, with a
+  safe `context_length_exceeded` signal and only the upstream token counts.
+  Never copy arbitrary upstream response text to clients, route it to a paid
+  fallback, or mark the provider unhealthy. Pi can recognize the signal, but
+  oversized system instructions must be reduced at the source: conversation
+  compaction cannot shrink injected AGENTS.md history. Keep the 65536-token
+  allocation cap; do not raise it blindly on memory-constrained Macs.
 - `OLLAMA_TIMEOUT` (env) / `config['timeout']` raise the per-call budget (default
   120 s) and **must stay below the gunicorn `--timeout` (180 s)**.
 
@@ -404,6 +411,36 @@ If a sibling repo is touched in the same session (`wolfini_de_web`, `KI-Usage-Tr
 ---
 
 ## 7. Handoff zone
+
+### 2026-12-27 — Pi/Qwen4 context rejection and instruction archival
+
+- Exact model: `hf.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF:Q4_K_M`.
+  Pi's two 2026-12-26 05:39/05:40 UTC HTTP 400s match MacBook Ollama errors:
+  request 280627/280630 tokens exceeded the 65536-token allocation. The Pi
+  session was nearly empty; injected WordPress AGENTS.md history dominated
+  the system prompt. Direct terminal chat did not carry that context.
+- Dispatcher now recognizes this precise Ollama error and returns a safe
+  `context_length_exceeded` signal with token counts and static guidance.
+  Other 400s, fallback behavior, health and the allocation cap are preserved.
+  The installed Pi classifier rejects the old generic error as non-overflow
+  and recognizes the new message. The maintained/installed Pi extension gives
+  this exact model 65536 context tokens, keeping 4096 reply tokens.
+- Owner approved lossless archival in sibling
+  [wolfini_de_web branch](https://github.com/haraldweiss/wolfini_de_web/tree/fix/pi-qwen-context-20261227):
+  all 255 records remain exact in AGENTS-history.md, headings/links move to a
+  separate index, current rules/procedures and CLAUDE.md symlink remain intact.
+  Replay of the recorded Pi system plus all 67 tools: local Mistral tokenizer
+  284723 -> 56748 tokens. This is a size estimate, not Qwen4 inference proof.
+- Verification: 88 focused Python tests and Pi regression passed; independent
+  Python, general and TypeScript reviews approved. Clean-environment full suite
+  (`PYTHON_DOTENV_DISABLED=1`): 760 passed, 86.76% coverage. With the developer
+  .env loaded, the existing worker shutdown test waits for live health calls
+  and fails its 3-second join; clean baseline passes 751 tests/86.70%.
+- Live model was absent at investigation time (direct native chat 404).
+  Owner authorized reinstall and end-to-end testing; rollout evidence follows
+  when complete. No container hotfix was used. `skill_manage view` unavailable;
+  used project workflow, systematic debugging, TDD, verification, instruction
+  maintenance and code-review skills.
 
 ### 2026-11-26 — OpenRouter documentation alert: SDK-specific base URL
 
