@@ -16,7 +16,17 @@ The native Ollama server root is not an OpenAI API base. Keep explicit model IDs
 in `scopedModels` consistent with their `:latest` suffix. Unknown Ollama models
 from the gateway default to a 32768-token context rather than 128000, to avoid
 oversizing local agent prompts. This does not guarantee that every long prompt
-finishes within the gateway timeout; compact or start a new chat when switching
+finishes within the gateway timeout. The exact
+`hf.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF:Q4_K_M` model uses the
+verified gateway allocation cap of 65536 tokens, with 4096 reply tokens. This
+is not the model's native training-context limit. The Pi system prompt (including
+project AGENTS.md/CLAUDE.md and tool declarations) must also fit this budget:
+a fresh conversation can overflow if those files include extensive history.
+Move history into linked files with owner approval, preserve current rules, and
+restart Pi to rebuild its system instructions. Gateway context-overflow errors
+now retain a safe `context_length_exceeded` signal; compaction only helps the
+conversation history, not an oversized static system prompt. In general,
+compact or start a new chat when switching
 from a large cloud-model conversation.
 
 Validation: `node --test integrations/pi/ai-provider-service.test.mjs` (Node 22.18+

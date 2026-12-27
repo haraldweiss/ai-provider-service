@@ -176,6 +176,10 @@ All provider clients must send app identification headers where the provider sup
 2. **Cline** (`providers/cline.py`): Sends `HTTP-Referer` and `X-Title` for app attribution, plus an optional unique `X-Task-ID` on chat requests.
    Cline also sends `X-Response-Format: openai`, required by the current API for standard non-streaming OpenAI response shape, including ClinePass.
 3. **OpenRouter** (`providers/openrouter.py`): Should include `HTTP-Referer`, `X-OpenRouter-Title`, and `X-OpenRouter-Categories` for app attribution. Categories must be one of OpenRouter's documented marketplace values (`cli-agent`, `general-chat`, `cloud-agent`, `programming-app`, …) — unknown values are dropped without an error, so an invented value silently disables the categorization (the old `ai-gateway` did exactly that).
+   Keep `OPENROUTER_BASE_URL=https://openrouter.ai/api/v1` for this OpenAI-SDK
+   adapter, including Claude models. The 2026-11-26 documentation alert's
+   `https://openrouter.ai/api` base applies to Anthropic-compatible clients,
+   which append `/v1/messages` themselves; it is not an OpenAI-SDK migration.
 4. **OpenAI** (`providers/openai_client.py`): May include `X-Client-Request-Id` for request tracking (optional).
 
 **Console docs scraper (2026-11-12):** Canonical sources are
@@ -300,6 +304,13 @@ When touching pool routing:
   recorded timeout/5xx; keep `miss_exc` for the "nothing in the pool hosts it" case;
 - keep the per-endpoint 404 log at **debug** level (it reads like a fatal error at
   warning level) and keep the single summary warning before raising;
+- A recognized Ollama context-overflow 400 must remain a request error, with a
+  safe `context_length_exceeded` signal and only the upstream token counts.
+  Never copy arbitrary upstream response text to clients, route it to a paid
+  fallback, or mark the provider unhealthy. Pi can recognize the signal, but
+  oversized system instructions must be reduced at the source: conversation
+  compaction cannot shrink injected AGENTS.md history. Keep the 65536-token
+  allocation cap; do not raise it blindly on memory-constrained Macs.
 - `OLLAMA_TIMEOUT` (env) / `config['timeout']` raise the per-call budget (default
   120 s) and **must stay below the gunicorn `--timeout` (180 s)**.
 
@@ -401,6 +412,64 @@ If a sibling repo is touched in the same session (`wolfini_de_web`, `KI-Usage-Tr
 
 ## 7. Handoff zone
 
+### 2026-12-27 — Pi/Qwen4 context rejection and instruction archival
+
+- Exact model: `hf.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF:Q4_K_M`.
+  Pi's two 2026-12-26 05:39/05:40 UTC HTTP 400s match MacBook Ollama errors:
+  request 280627/280630 tokens exceeded the 65536-token allocation. The Pi
+  session was nearly empty; injected WordPress AGENTS.md history dominated
+  the system prompt. Direct terminal chat did not carry that context.
+- Dispatcher now recognizes this precise Ollama error and returns a safe
+  `context_length_exceeded` signal with token counts and static guidance.
+  Other 400s, fallback behavior, health and the allocation cap are preserved.
+  The installed Pi classifier rejects the old generic error as non-overflow
+  and recognizes the new message. The maintained/installed Pi extension gives
+  this exact model 65536 context tokens, keeping 4096 reply tokens.
+- Owner approved lossless archival in sibling
+  [wolfini_de_web branch](https://github.com/haraldweiss/wolfini_de_web/tree/fix/pi-qwen-context-20261227):
+  all 255 records remain exact in AGENTS-history.md, headings/links move to a
+  separate index, current rules/procedures and CLAUDE.md symlink remain intact.
+  Replay of the recorded Pi system plus all 67 tools: local Mistral tokenizer
+  284723 -> 56748 tokens. This is a size estimate, not Qwen4 inference proof.
+- Verification: 88 focused Python tests and Pi regression passed; independent
+  Python, general and TypeScript reviews approved. Clean-environment full suite
+  (`PYTHON_DOTENV_DISABLED=1`): 760 passed, 86.76% coverage. With the developer
+  .env loaded, the existing worker shutdown test waits for live health calls
+  and fails its 3-second join; clean baseline passes 751 tests/86.70%.
+- Live model was absent at investigation time (direct native chat 404).
+  Owner authorized reinstall and end-to-end testing; rollout evidence follows
+  when complete. No container hotfix was used. `skill_manage view` unavailable;
+  used project workflow, systematic debugging, TDD, verification, instruction
+  maintenance and code-review skills.
+
+### 2026-11-26 — OpenRouter documentation alert: SDK-specific base URL
+
+- Reviewed the 00:17 UTC documentation alert (`openrouter-client`, +1/-0):
+  the added note says Anthropic SDK / Claude Code clients append
+  `/v1/messages` and must use `https://openrouter.ai/api` without `/v1`.
+  Cross-checked the public OpenRouter authentication and Claude Code guides.
+- No runtime adjustment needed: `providers/openrouter.py` constructs an
+  OpenAI SDK client and uses `chat.completions.create`, so its existing
+  `https://openrouter.ai/api/v1` base produces `/api/v1/chat/completions`.
+  This also applies when selecting an Anthropic model through OpenRouter.
+  Documented the distinction in §3.12 and README.
+- Also reviewed today's 02:00 UTC catalog notification: four Mistral `:batch`
+  additions, one TNG model addition, four Unbiased removals and 16 changed
+  entries. The existing endpoint-scoped discovery handles catalog changes;
+  batch-only models remain excluded from the chat catalog. No routing change
+  was indicated by this alert.
+- Verified: **130 passed** across OpenRouter provider, response metadata,
+  provider docs/host monitor, OpenRouter monitor and image/video API suites.
+  A real OpenAI SDK with a synthetic HTTP transport confirmed the exact chat
+  path, Bearer auth and app attribution without network or real credentials.
+  Production base URL is `https://openrouter.ai/api/v1`; container healthy,
+  `RestartCount=0`, local `/health` HTTP 200. No paid/live inference probe,
+  configuration change, image rebuild or container recreation performed.
+- `skill_manage view` is unavailable in this Codex environment; used the
+  supplied skill catalog and project `ai-provider-workflow` skill.
+- Sources: https://openrouter.ai/docs/quickstart.md,
+  https://openrouter.ai/docs/api_reference/authentication.md,
+  https://openrouter.ai/docs/cookbook/coding-agents/claude-code-integration.md.
 ### 2026-12-16 — Latest-alias documentation review exposed facade model loss
 
 - Reviewed December 15 OpenRouter quickstart notices and current latest-alias

@@ -82,6 +82,67 @@ def test_execute_does_not_mark_provider_unhealthy_when_request_is_rejected(app):
     )
 
 
+@pytest.mark.parametrize('upstream_message', [
+    'request (280627 tokens) exceeds the available context size (65536 tokens), try increasing it',
+    'llama server error: request (280630 tokens) exceeds the available context size (65536 tokens), try increasing it',
+])
+def test_ollama_context_overflow_remains_recognizable_without_exposing_body(app, upstream_message):
+    """Pi needs an overflow signal to recover; upstream content stays private."""
+    import json
+    from dispatcher import ProviderRequestError, dispatch
+
+    response = requests.Response()
+    response.status_code = 400
+    response._content = json.dumps({
+        'error': upstream_message + ' PRIVATE_UPSTREAM_DETAIL',
+    }).encode()
+    client = Mock()
+    client.create_message.side_effect = requests.HTTPError(response=response)
+
+    with patch('dispatcher._load_config', return_value={}), \
+         patch('dispatcher.get_client', return_value=client), \
+         patch('dispatcher.health_tracker.is_healthy', return_value=True), \
+         patch('dispatcher.health_tracker.set_status') as set_status:
+        with pytest.raises(ProviderRequestError) as error:
+            dispatch(
+                user_id='harald', provider_id='ollama',
+                model='hf.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF:Q4_K_M',
+                messages=[{'role': 'user', 'content': 'test'}], max_tokens=16,
+                fallback_provider_override='openai', fallback_model_override='gpt-test',
+            )
+
+    assert error.value.status_code == 400
+    assert 'context_length_exceeded' in str(error.value)
+    assert '65536' in str(error.value)
+    assert 'PRIVATE_UPSTREAM_DETAIL' not in str(error.value)
+    assert client.create_message.call_count == 1
+    assert not any(call.args[:2] == ('ollama', False) for call in set_status.call_args_list)
+
+
+@pytest.mark.parametrize('body', [
+    {'error': 'invalid tool arguments PRIVATE_UPSTREAM_DETAIL'},
+    {'error': {'message': 'invalid request PRIVATE_UPSTREAM_DETAIL'}},
+    {'error': 'request (16 tokens) exceeds the available context size (65536 tokens)'},
+    {'error': 'request (280627 tokens) exceeds the available context size (0 tokens)'},
+    ['unexpected', 'shape'],
+])
+def test_ollama_other_bad_requests_keep_generic_error(app, body):
+    import json
+    from dispatcher import ProviderRequestError, _execute
+
+    response = requests.Response()
+    response.status_code = 400
+    response._content = json.dumps(body).encode()
+    client = Mock()
+    client.create_message.side_effect = requests.HTTPError(response=response)
+    with patch('dispatcher._load_config', return_value={}), \
+         patch('dispatcher.get_client', return_value=client):
+        with pytest.raises(ProviderRequestError) as error:
+            _execute('harald', 'ollama', 'qwen', [{'role': 'user', 'content': 'test'}], 16)
+
+    assert str(error.value) == 'Provider ollama rejected the request (HTTP 400)'
+
+
 def test_execute_treats_sdk_style_4xx_as_a_request_error(app):
     """SDK clients expose status_code directly rather than requests.HTTPError."""
     from dispatcher import ProviderRequestError, _execute

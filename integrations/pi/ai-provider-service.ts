@@ -118,6 +118,8 @@ export default async function (pi: ExtensionAPI) {
       "zai/glm-4.5-flash": { contextWindow: 128000, reasoning: false },
       "zai/glm-4-flash": { contextWindow: 128000, reasoning: false },
       "zai/glm-4": { contextWindow: 128000, reasoning: true },
+      // Match the gateway allocation cap, not the GGUF training-context limit.
+      "ollama/hf.co/OpenUncensored/Qwen4-35B-A3B-Uncensored-GGUF:Q4_K_M": { contextWindow: 65536, reasoning: false },
       "ollama/qwen3.6:latest": { contextWindow: 32000, reasoning: false },
       "ollama/dev-coder:latest": { contextWindow: 32000, reasoning: false },
       "ollama/soc-analyst:latest": { contextWindow: 32000, reasoning: false },
