@@ -6,9 +6,9 @@ umask 077
 version=${1:?cryptography version required}
 work=${2:?new absolute build directory required}
 case "$version" in
-  50.0.2)
-    source_url=https://files.pythonhosted.org/packages/9d/af/182eb91b0df3fe75c4d9f26fe70684569566745f6ba7e5c9c73a862c5252/cryptography-50.0.2.tar.gz
-    source_sha=7b46165bb56eb4704e2eaaf86f3c940d19154535d9b0ca7d6d590b04060e00d5 ;;
+  51.0.1)
+    source_url=https://files.pythonhosted.org/packages/e5/a7/3c9b78fd33e9c264b88fb9233dba784eb3516c892386b404f93e4cb5c68b/cryptography-51.0.1.tar.gz
+    source_sha=1f763c5bcb70bd3edcf94ba085ea576de3e1f8ca77703b7c06838a67762d7483 ;;
   *) echo unsupported_cryptography_version >&2; exit 2 ;;
 esac
 case "$work" in /*) ;; *) echo absolute_build_directory_required >&2; exit 2 ;; esac

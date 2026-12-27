@@ -13,7 +13,7 @@ Die aktuelle Open-WebUI-Betriebsanleitung ist dort verlinkt.
 
 ## Features
 
-- **10 Provider** out of the box: Claude, Ollama, oMLX, OpenAI, Mammouth, Custom (OpenAI-kompatibel), opencode.ai (Zen), opencode.ai (Go), z.ai (GLM), Cline (api.cline.bot)
+- **Provider integrations** (Cline and oMLX disabled by default; see notes below): Claude, Ollama, oMLX, OpenAI, Mammouth, Custom (OpenAI-kompatibel), opencode.ai (Zen), opencode.ai (Go), z.ai (GLM), Cline (api.cline.bot)
 - **Provider App Attribution Headers**: Alle Provider-Clients senden App-Identifikations-Header für Rankings, Tracking und Compliance (siehe Abschnitt "Provider App Attribution Headers" unten)
 - **Region-Lock Filter**: China-only z.ai Endpoint (`zai/glm-*`) wird per Default von `/v1/models` ausgeschlossen und blockt direkte Dispatch-Calls. GLM-Modelle via globale Gateways (opencode, cline, ollama) bleiben verfügbar. Konfigurierbar via `EXCLUDE_REGION_LOCKED_MODELS` Env-Var.
 - **Server-Key-Allowlist** für zentrale Provider-Keys (Claude, z.ai): der zentrale Key ist nur für gelistete User nutzbar; z.ai ist per Default auf `ADMIN_USER_ID` beschränkt — alle anderen brauchen einen eigenen Key (auch für die kostenlosen GLM-Flash-Modelle)
@@ -23,7 +23,7 @@ Die aktuelle Open-WebUI-Betriebsanleitung ist dort verlinkt.
   - **HTTP 429/402** (Rate Limit / Insufficient Balance) → Fallback auf nächsten verfügbaren Provider
   - **HTTP 400/422** (Bad Request) → kein Fallback (request-spezifischer Fehler, würde überall scheitern)
 - **Queue-Persistenz**: bei Ollama-Ausfall werden Requests in SQLite gequeued und automatisch nachgearbeitet, sobald Ollama wieder online ist; abgelaufene Einträge — auch hängengebliebene `processing`-Zeilen — schließt der periodische Sweep als `expired` (siehe Abschnitt *Queue*)
-- **Health-Filtering**: `/v1/models` zeigt nur Modelle tatsächlich erreichbarer Provider. Seit dem OpenCode-Breach 2026-10-17 ist der **Zen**-Provider (`opencode`, Console-Key wurde invalidiert + Free-Tier weiterhin app-locked) tot; Modelle liefert **`opencode_go`** (Go/Go-Plus-Abo, `OPENCODE_GO_API_KEY`), dessen Katalog vollständig gelistet wird. Die alten Zen-Free-Modelle bleiben versteckt (`OPENCODE_ADVERTISE_FREE_MODELS=1` stellt das alte Verhalten wieder her, sobald upstream den Lock aufhebt)
+- **Health-Filtering**: `/v1/models` zeigt nur Modelle tatsächlich erreichbarer Provider. Seit dem OpenCode-Breach 2026-10-17 ist der **Zen**-Provider (`opencode`, Console-Key wurde invalidiert + Free-Tier weiterhin app-locked) tot; Modelle liefert **`opencode_go`** (Go/Go-Plus-Abo, `OPENCODE_GO_API_KEY`), dessen Chat-Katalog gelistet wird. Die alten Zen-Free-Modelle bleiben versteckt (`OPENCODE_ADVERTISE_FREE_MODELS=1` stellt das alte Verhalten wieder her, sobald upstream den Lock aufhebt)
 - **Async Model Cache**: Die `/v1/models`-Liste wird pro User gecacht (TTL `MODEL_CACHE_TTL_SEC`, Default 60s). Der Background-Worker refresht gecachte User bei halber TTL proaktiv; Health-Transitions (Provider up↔down) invalidieren sofort. Erster Request eines Users baut die Liste synchron (Cold-Miss) — danach bedient der Cache, ohne dass Requests auf Provider-`get_models()`-HTTP-Calls warten.
 - **Health-Monitoring**: Background-Worker pollt alle Provider regelmäßig
 - **Image Generation**: OpenAI-kompatible `/v1/images/generations` via OpenRouter
@@ -59,12 +59,12 @@ Doku muss der Wert eine **stabile Session-ID pro Konversation** sein (Routing +
 Prompt-Cache-Affinität), kein globaler Konstante — außerdem muss sich der Client
 mit einem **eigenen User-Agent** identifizieren (nicht der generische OpenAI-SDK-Name).
 
-Die Doku-Formulierung „no longer necessary to send that specific header"
-(Stand 2026-11-18) meint den **OpenCode-eigenen Client**, der inzwischen seinen
-nativen Session-Header sendet — für Fremd-Clients wie dieses Gateway gilt sie
-nicht: ohne `x-opencode-session` antwortet die Go-Basis mit
-`400 MissingSessionID` („Request is missing x-opencode-session and cannot be
-routed efficiently"), erneut live geprüft am 2026-11-18.
+Go erkennt auch die nativen Session-Header bestimmter validierter Clients
+(Claude Code, Codex und ZCode). Der aktuelle Hinweis „no longer necessary to
+send that specific header" steht beim **ZCode**-Eintrag; er hebt die allgemeine
+Session-Anforderung nicht auf. Dieses Gateway sendet weiterhin seinen eigenen
+`x-opencode-session`-Header. Der letzte Live-Test ohne diesen Header am
+2026-11-18 ergab `400 MissingSessionID`.
 
 **Base-URL-Falle:** Die Console-Doku zeigt unter *Inference API* die generischen
 Familien-Basen (`/inference/openai/v1/chat/completions`, `…/responses`,
@@ -131,6 +131,19 @@ self.client = OpenAI(
 Unser Chat-Adapter behält daher seine bestehende API. Bearer-Authentifizierung
 und App-Header entsprechen weiterhin der aktuellen Dokumentation.
 
+**Dokumentationsreview (2026-12-16):** OpenRouters `~author/family-latest`-Aliase
+verfolgen neue Releases; Provider- und Datenrichtlinien können eine ältere
+Version auswählen. Für reproduzierbare Ergebnisse eine konkrete Modell-ID
+pinnen. Die OpenAI-kompatible Gateway-Antwort meldet im Feld `model` jetzt das
+tatsächlich bediente Modell mit Gateway-Providerpräfix, auch in allen SSE-Chunks
+und nach einem Fallback (z. B. `openrouter/openai/<konkrete-version>`).
+Priorität: Balance-Failover-Modell, Upstream-Modell, vom Dispatcher gewähltes
+Modell; ohne diese Angaben bleibt die angefragte ID erhalten. Der Alias wird
+unverändert an den Provider gesendet. Aliase sind keine Zusage kostenloser
+Inferenz; der Free-only-Zugang bleibt auf bestätigte kostenlose Katalogeinträge
+beschränkt. Quellen: [Quickstart](https://openrouter.ai/docs/quickstart.md),
+[Latest Model Resolution](https://openrouter.ai/docs/guides/features/latest-resolution.md).
+
 **Dokumentationsreview (2026-11-24):** `X-OpenRouter-Categories` akzeptiert nur
 die dokumentierten Marketplace-Werte (`cli-agent`, `general-chat`,
 `cloud-agent`, …); unbekannte Werte werden **stillschweigend verworfen**, ein
@@ -164,6 +177,14 @@ Quellen: [Quickstart](https://openrouter.ai/docs/quickstart),
 [Changelog](https://openrouter.ai/docs/changelog),
 [Image-API](https://openrouter.ai/docs/api/api-reference/images/generate-an-image).
 
+**Dokumentationsreview (2026-12-09):** Die aktuellen Hinweise bestätigen die
+bestehende Endpoint-Filterung für Text/Chat. Die Authentifizierungsänderung ist
+ein Linkwechsel zur Management-Key-Dokumentation; Bearer-Authentifizierung und
+der OpenAI-SDK-Basispfad bleiben korrekt. oMLX ergänzt einen optionalen HTTPS-
+Listener (`--tls-port`, `--tls-cert`, `--tls-key`); der bestehende Loopback-
+HTTP-Tunnel mit Bearer-Authentifizierung und `/v1` bleibt unterstützt. Keine
+Änderung an Provider-Keys, Routing oder lokalen Serverparametern erforderlich.
+
 ### OpenAI (Optional)
 
 OpenAI unterstützt `X-Client-Request-Id` für Request-Tracking und Debugging.
@@ -191,9 +212,10 @@ Wenn du einen neuen Provider integrierst:
 Der Container enthält kein `/usr/sbin/sendmail`; den alten täglichen
 `flask check-provider-docs`-Cron deshalb nicht für Benachrichtigungen verwenden.
 
-Der Monitor prüft 13 öffentliche Quellen für OpenCode Zen/Go, Cline, OpenAI,
-Claude, OpenRouter, Z.AI, Ollama einschließlich Cloud-Authentifizierung und
-oMLX. Quellen und erwartete API-Merkmale stehen in `SOURCES`. Für Mammouth
+Der Monitor prüft 10 aktive öffentliche Quellen für OpenCode Zen/Go, OpenAI,
+Claude, OpenRouter, Z.AI und Ollama einschließlich Cloud-Authentifizierung.
+oMLX ist inaktiv; seine Quellendefinition bleibt in `INACTIVE_SOURCES` erhalten.
+Aktive Quellen und erwartete API-Merkmale stehen in `SOURCES`. Für Mammouth
 und benutzerdefinierte Endpoints ist noch keine verifizierte API-Doku-Quelle
 hinterlegt. Neue Provider mit öffentlicher API-Doku hier ergänzen.
 
@@ -214,6 +236,25 @@ Monitoring senkt das Risiko, kann Ausfälle aber nicht ausschließen: Anbieter
 können unangekündigt ändern.
 Es verändert keine Provider-Konfiguration, ruft keine bezahlten Completions auf
 und deployed keine Reparaturen. Meldungen erfordern Review und Tests.
+
+**Dokumentationsreview (2026-12-03):** Die sechs Meldungen vom 26. November bis
+3. Dezember erfordern keine Runtime-Änderung. Ollama Cloud akzeptiert beim
+gehosteten `/v1/messages` jetzt zusätzlich `x-api-key`; der native Gateway-Client
+nutzt unverändert Bearer-Auth mit `/api/tags` und `/api/chat`.
+Anthropics Developer-API-Key-/CLI-Erklärungen ändern den bestehenden SDK-Pfad
+nicht; die Models API bleibt bei `after_id`/`before_id`. Für dieses Gateway
+einen Workspace-gebundenen Claude-Key verwenden: ein organisationsweiter Key,
+der mehrere Workspaces bedienen kann, benötigt zusätzlich eine explizite
+Workspace-Auswahl, die der aktuelle Client nicht konfiguriert.
+OpenCodes neue Anmeldeanleitung betrifft dessen eigene Oberfläche; API-Keys,
+Go-Basen, eigener User-Agent und Session-Header bleiben gültig. **Beam
+Contributor** benötigt wie Muse Spark Contributor die Workspace-Einstellung
+„Allow paid endpoints that train on request data". Die Workspace-Einstellung wurde bei diesem Review nicht
+geändert; ein Katalogeintrag allein belegt keine Berechtigung zur Inferenz.
+Quellen: [Ollama-Authentifizierung](https://docs.ollama.com/api/authentication.md),
+[Claude API](https://platform.claude.com/docs/en/api/overview.md),
+[Claude Models API](https://platform.claude.com/docs/en/api/models/list.md),
+[OpenCode Go](https://opencode.ai/docs/console/go/).
 
 Der Host streamt den Collector mit `docker exec -i ai-provider python - --collect`
 in den bestehenden Container. Keine Dateien im Container werden gepatcht, kein
@@ -351,17 +392,42 @@ hinter Apache Reverse-Proxy.
 
 ### Deploy (Quick)
 
-```bash
-cd ~/projects/ai-provider-service
-# 1) Source auf oracle-vm syncen
-rsync -avz --delete     --exclude='venv' --exclude='__pycache__' --exclude='.git' --exclude='.env' --exclude='node_modules'     ./ opc@oracle-vm:/tmp/ai-provider-service-build/
+Produktion wird aus `/opt/ai-provider-service` auf oracle-vm betrieben.
+Vorher einen privaten SQLite-Snapshot und die aktuelle Container-/Compose-
+Konfiguration sichern sowie das bisherige Image als Rollback behalten.
 
-# 2) Per SSH auf oracle-vm deployen
-ssh opc@oracle-vm
-cd /tmp/ai-provider-service-build
-bash deploy.sh
-# → docker compose build + up -d
+```bash
+ssh oracle-vm
+cd /opt/ai-provider-service
+sudo git fetch origin
+sudo git merge --ff-only origin/main
+release_sha=$(git rev-parse --short HEAD)
+sudo bash build.sh "$release_sha"
+sudo python3 security/cryptography/smoke-image.py "localhost/ai-provider:$release_sha"
 ```
+
+Nach erfolgreicher isolierter Boot-/Health-Prüfung den bestehenden
+`docker-compose.override.yml`-Image-Pin gesichert auf den geprüften SHA-Tag
+setzen; andere Overrides erhalten. Erst dann aktivieren:
+
+```bash
+sudo docker compose up -d --no-build --force-recreate ai-provider
+```
+
+Die installierte `deploy/ai-provider-docker.service` muss beim Boot **beide**
+Compose-Dateien explizit mit `-f` laden. Ein einzelnes `-f docker-compose.yml`
+berücksichtigt den SHA-Pin im Override nicht. Die Unit verlangt die Override-
+Datei und startet mit `--no-build --pull never`; nach einem Unit-Update
+`systemctl daemon-reload` ausführen und `systemctl show -p ExecStart` prüfen.
+
+Env-Datei und `SERVICE_TOKEN` bleiben erhalten. Nachher effektive Image-ID,
+Container-/DB-Health, unveränderte Mounts/Ports/Runtime-Konfiguration und
+öffentliche `/health`-Antwort prüfen. Das Image enthält die gepinnte
+cryptography-51.0.1-/OpenSSL-3.5.9-Build-Rezeptur; ein Stock-Wheel ist kein Ersatz.
+Rollback: den gesicherten Image-Pin wiederherstellen und denselben Compose-
+Recreate ausführen; eine Produktionsdatenbank nach neuem Traffic nicht zurückspielen.
+Details und aktuelle Betriebsbelege: `AGENTS.md` §6/§7 und
+[Crypto-Runbook](security/cryptography/README.md).
 
 ### Provider-Keys setzen/rotieren (`scripts/set-env-key.sh`)
 
@@ -675,7 +741,40 @@ Lokales `ollama` bleibt immer sichtbar. Die Response enthält zusätzlich
 Clients einen Hinweis wie "mehr Provider nach Hinterlegen eines API-Keys"
 anzeigen können, ohne Keys oder interne Fehlerdetails offenzulegen.
 
-### oMLX (MacBook)
+### oMLX (MacBook, inactive since 2026-12-23)
+
+The owner is no longer using oMLX. `OMLX_ENABLED` defaults to `false`:
+provider/model/settings discovery and health polling exclude it, and factory
+and direct-adapter calls reject it even with saved settings or a supplied key.
+The host documentation monitor excludes oMLX from its ten active sources;
+its source definition remains in `INACTIVE_SOURCES`. Archive the old monitor
+snapshot before installing the updated host script; retain that archive as
+history rather than replacing active-source baselines to silence notices.
+
+Keep `OMLX_BASE_URL`, `OMLX_API_KEY`, encrypted per-user configurations,
+grants, usage and queue history, plus the tunnel/bridge configuration. This
+change deletes none of them and does not migrate requests to another provider.
+To reactivate after owner approval, check the MacBook service/tunnel and current
+API contract, set `OMLX_ENABLED=true`, and recreate the gateway container.
+Review retained grants/routes and pending queue entries before activation:
+normal expiry still applies while inactive, and a later health recovery may
+drain pending requests. Restore the oMLX source from `INACTIVE_SOURCES` to
+`SOURCES` and install the host monitor if documentation watching is wanted.
+Restarting an existing container does not reread its environment file.
+
+Deployment verified on 2026-12-23 after [PR #112](https://github.com/haraldweiss/ai-provider-service/pull/112)
+merged as `2df60044`. The native image `c48e065a2981…` is healthy with zero
+restarts and the original runtime contract; provider/model discovery excludes
+oMLX and its requests return 400. The existing key, seven grants and 46 usage
+records are retained. The installed host monitor has ten healthy active sources
+and sends no notice for unchanged rules; its old snapshot is archived. Native
+751 tests/86.78% coverage, isolated boot, crypto/image gates, live local JSON/SSE
+and public health checks pass. Evidence and consistent backup are private on
+Oracle at `/root/omlx-disable-20261223/`; the stopped predecessor is
+`ai-provider-pre-crypto-omlx-20261223` with restart disabled. Stop the candidate
+before rollback and preserve the current database.
+
+Retained connection reference:
 
 oMLX is a separate, OpenAI-compatible Apple-Silicon backend. Its server stays
 on MacBook loopback (`127.0.0.1:8000`) and reaches Oracle through a dedicated
@@ -683,8 +782,9 @@ reverse-SSH port `11442`; the Oracle `ai-provider-omlx-11442` socat bridge
 exposes it only to Docker. The container uses
 `OMLX_BASE_URL=http://host.docker.internal:11442/v1`. `OMLX_API_KEY` is an
 opaque server secret stored only in `/etc/ai-provider/ai-provider.env`, never
-in the repository. Enable it for shared access explicitly with
-`UNGATED_PROVIDERS=ollama,omlx`; otherwise use an admin grant.
+in the repository. After deliberate reactivation, shared access can use
+`UNGATED_PROVIDERS=ollama,omlx`; otherwise use an admin grant. Neither setting
+can bypass `OMLX_ENABLED=false`.
 
 ### Configs
 
@@ -829,8 +929,12 @@ OpenCode-App gelockt; jeder Gateway-Call endet in 403 FreeTierError). Der
 Console-Key wurde zusätzlich mit dem OpenCode-Breach vom 2026-10-17
 invalidiert, und das Zen-Guthaben ist leer — Zen kann dem Gateway daher
 derzeit nichts liefern. Modelle kommen aus **`opencode_go`** (Go/Go-Plus-Abo,
-`OPENCODE_GO_API_KEY`): der gesamte Go-Katalog wird gelistet, inklusive der im
-Abo enthaltenen Modelle. Der Client nutzt die **v2-Dokumentierten
+`OPENCODE_GO_API_KEY`): der Chat-Katalog wird gelistet, inklusive der im
+Abo enthaltenen Chat-Modelle. Explizite Typen wie `video`, `image`, `embedding`,
+`decision`, `realtime` und `transcription` werden nicht als Chat angeboten.
+Einträge ohne Typ-Metadaten bleiben als Upstream-Legacy-Fallback sichtbar.
+Das gilt auch für Zen und dessen Free-Modell-Discovery; der separate
+`/tmp/opencode_free_chat_models.json`-Cache ersetzt den alten gemischten Cache. Der Client nutzt die **v2-Dokumentierten
 App-Endpoints** — Chat `https://opencode.ai/inference/go/openai/v1` und
 Modellliste `https://opencode.ai/inference/go/v1/models`
 (`OPENCODE_GO_BASE_URL` / `OPENCODE_GO_MODELS_BASE_URL`; beide auf
@@ -1326,7 +1430,7 @@ oracle-vm via Host-Crontab gegen den Docker-Container:
 0 6 * * * docker exec ai-provider flask update-zai-pricing >> /var/log/ai-provider-zai-pricing.log 2>&1
 ```
 
-### Pi: Ollama und Cline Pass
+### Pi: Ollama und Cline Pass (historischer Stand vor der Abschaltung)
 
 Die gepflegte [Pi-Extension](integrations/pi/README.md) kennzeichnet Abo-Modelle
 als `Cline Pass · <model>`; API-IDs bleiben `cline/cline-pass/<model>`.
@@ -1341,38 +1445,45 @@ Direktes Ollama benötigt für Pis `openai-completions` den Base-URL
 `/reload` in Pi ausführen. Neue Ollama-Modelle erhalten konservativ 32768 Tokens
 Kontext; lange Cloud-Chats vor dem Wechsel kompaktieren.
 
-### Cline Modell-Sync + Tägliche Änderungs-Benachrichtigung
+### Cline: disabled after account removal (2026-12-17)
 
-Cline (api.cline.bot) liefert seinen regulären Katalog über `/models`.
-Die separate ClinePass-Liste fehlt dort und wird aus den offiziellen
-[ClinePass-Docs](https://docs.cline.bot/getting-started/clinepass) in
-`pricing_overrides_cline.json` gepflegt und zur Live-Liste ergänzt. Nur Pass-IDs
-werden ergänzt; veraltete bezahlte Aliase bleiben ausgeblendet.
-Nicht-streamende Requests senden `X-Response-Format: openai`.
-Die OSS-Katalog-Werkzeuge bleiben für Review und Preispflege verfügbar:
+The owner removed Cline and requested gateway disablement. `CLINE_ENABLED`
+defaults to `false`: Cline is absent from provider/model/settings lists, stored
+keys cannot load through dispatch, and both the factory and direct adapter
+reject calls before any HTTP request. The retained catalog commands return
+without fetching or notifying while disabled. Existing usage and completed
+queue history remain available for accounting.
 
-- `flask update-cline-catalog` — fetcht den aktuellen OSS-Katalog, parst ihn
-  (pure-Python, kein Node nötig) und **berichtet** neue/geänderte Modelle und den
-  ClinePass-Dedup (non-pass Duplikate, die der Pass kostenlos abdeckt). **Nur mit
-  `--apply` wird die Datei geschrieben** — human-review first, da die Catalog-Keys
-  (interne Provider-Keys wie `alibaba`/`minimax`) von den served Display-Präfixen
-  (`Qwen/...`, `MiniMaxAI/...`) abweichen.
-- `flask check-cline-catalog` — täglicher Job (analog zum opencode Free-Model-
-  Refresh): snapshotet die gepflegte Modellliste nach `.snapshot` (Rotation nach
-  `.prev`), diffet gegen den letzten Stand und **mailt bei jeder Änderung** (neue/
-  entfernte Modelle, Preisänderungen) an `harald.weiss@wolfinisoftware.de`.
+[Cline's announcement](https://cline.bot/) closes new sign-ups on December 16,
+2026; existing credits/ClinePass remain usable until January 15, 2027 and
+subscriptions stop renewing. The source remains Apache 2.0. The acquisition
+does not provide a replacement Replit inference endpoint; do not redirect keys
+or requests there.
 
-Täglich ausführen (06:00 UTC, Host-Crontab gegen den Container):
+Oracle's Cline catalog cron is removed. The host documentation monitor now
+watches 10 active sources; Cline auth/models and oMLX sources are inactive. Archive the
+old state before installing the updated monitor. Never advance an active
+source's baseline merely to silence an alert.
 
-```cron
-0 6 * * * docker exec ai-provider flask check-cline-catalog >> /var/log/ai-provider-cline-check.log 2>&1
-```
+Operational retirement: take a consistent SQLite backup, remove only Cline
+provider credentials, revoke its grants, and check references in saved fallback
+fields and consumer settings. Do not copy a Cline credential to another provider
+or introduce paid inference. Preserve usage/queue history and rollback evidence.
+Re-enable only after explicit owner approval and provider/account review:
+`CLINE_ENABLED=true`, recreate the container, then configure a new credential
+and deliberately restore reviewed grants/routes. Old credentials are not restored
+automatically. Restarting alone does not reread environment variables.
 
-**Status:** Auf oracle-vm installiert (root crontab) beim Deploy 2026-08-16
-(`1330f07`). Die `.snapshot`/`.prev`-Dateien liegen neben
-`pricing_overrides_cline.json` (im Container `/app/...`); der erste Lauf seeder
-die Baseline, danach mailt der Job nur bei tatsächlichen Änderungen.
+### Provider documentation review — 2026-12-17
 
+[OpenCode Go](https://opencode.ai/docs/console/go/) removed its Muse Spark
+Contributor privacy-toggle note. Its Go-specific endpoint, stable conversation
+session header and own User-Agent requirements remain compatible with this
+adapter. No routing/privacy setting change is required.
+[OpenRouter authentication](https://openrouter.ai/docs/api_reference/authentication.md)
+now explains one-time key copying. The adapter already passes its selected
+OpenRouter key explicitly; no key rotation or endpoint migration is indicated.
+The December 16 served-model fix remains in place.
 
 ### OpenRouter daily server check
 
@@ -1575,11 +1686,17 @@ resolved. Do not print secret values in scan logs, reviews, or handoffs.
 
 ### Container cryptography build (2026-11-23)
 
-Container builds compile cryptography **50.0.2** with static **OpenSSL 3.5.9**
-from SHA-256-pinned sources; the public 50.0.2 wheel bundles OpenSSL 4.0.3.
+Container builds compile cryptography **51.0.1** with static **OpenSSL 3.5.9**
+from SHA-256-pinned sources; the public 51.0.1 wheel bundles OpenSSL 4.1.1.
 Allow several minutes and native compiler resources for a cold build. The final
 image checks both versions, disposable-key operations and dependency consistency;
 CI also checks the existing runtime user, entrypoint and ports. Future incompatible
 cryptography bounds deliberately fail the build until this recipe is reviewed.
 Build and migration commands, prerequisites and rollback constraints are in
 [security/cryptography/README.md](security/cryptography/README.md).
+
+
+Dependency maintenance on 2026-12-22 raises the reviewed SDK and telemetry
+minimums while preserving their major upper bounds and the static OpenSSL
+3.5.9 build. Operational validation and deployment evidence are recorded in
+[the maintenance report](https://github.com/haraldweiss/wolfini_de_web/blob/main/docs/security-maintenance-2026-12-22.md).

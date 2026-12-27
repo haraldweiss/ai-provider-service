@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential pkg-config libffi-dev rustc cargo perl curl ca-certificates && \
     rm -rf /var/lib/apt/lists/*
 COPY security/cryptography/build-wheel.sh /usr/local/bin/build-crypto-wheel
-RUN bash /usr/local/bin/build-crypto-wheel 50.0.2 /crypto-build
+RUN bash /usr/local/bin/build-crypto-wheel 51.0.1 /crypto-build
 
 FROM docker.io/library/python:3.12-slim AS runtime
 
@@ -25,7 +25,7 @@ COPY --from=crypto-builder /crypto-build/wheels/ /opt/crypto-wheels/
 RUN pip install --no-cache-dir -c /opt/cryptography/constraints.txt -r requirements.txt && \
     (cd /opt/crypto-wheels && sha256sum --check SHA256SUMS) && \
     pip install --no-cache-dir --no-index --no-deps --force-reinstall /opt/crypto-wheels/*.whl && \
-    python /opt/cryptography/verify-runtime.py --expected-cryptography 50.0.2 && \
+    python /opt/cryptography/verify-runtime.py --expected-cryptography 51.0.1 && \
     pip check && \
     rm -rf /opt/crypto-wheels
 

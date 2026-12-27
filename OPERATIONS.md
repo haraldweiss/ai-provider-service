@@ -306,10 +306,10 @@ journalctl -u ai-provider-service.service | grep -c "Started"
    # Check if external providers are accessible
    curl https://api.anthropic.com/health 2>&1 | head -5
    
-   # Check ANTHROPIC_API_KEY is valid
+   # Use a workspace-bound Developer API key; do not print the credential.
    curl https://api.anthropic.com/v1/models \
      -H "anthropic-version: 2023-06-01" \
-     -H "x-api-key: $ANTHROPIC_API_KEY" 2>&1 | head -20
+     -H "Authorization: Bearer $ANTHROPIC_API_KEY" 2>&1 | head -20
    ```
 
 ### Service Runs But Returns Errors

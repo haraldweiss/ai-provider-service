@@ -520,6 +520,10 @@ def apply_clinepass_and_prices(override: dict, catalog: dict) -> tuple[dict, lis
 def update_cline_catalog_command(apply):
     """Fetch Cline's OSS model catalog, diff against the committed override and
     report for review (no write unless --apply)."""
+    from config import Config
+    if not Config.CLINE_ENABLED:
+        click.echo('Cline provider is disabled; catalog check skipped.')
+        return
     try:
         click.echo('Fetching Cline model catalog ...')
         req = urllib.request.Request(
@@ -674,6 +678,10 @@ def _format_cline_change_email(diff: dict) -> str:
 def check_cline_catalog_command():
     """Fetch the Cline catalog, snapshot the committed served list and email the
     owner when model add/remove/change is detected (daily job; mirrors opencode)."""
+    from config import Config
+    if not Config.CLINE_ENABLED:
+        click.echo('Cline provider is disabled; catalog check skipped.')
+        return
     try:
         click.echo('Fetching Cline model catalog ...')
         req = urllib.request.Request(

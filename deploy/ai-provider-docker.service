@@ -18,15 +18,16 @@ Documentation=https://github.com/haraldweiss/ai-provider-service
 After=docker.service network-online.target
 Wants=docker.service network-online.target
 Requires=docker.service
+ConditionPathExists=/opt/ai-provider-service/docker-compose.override.yml
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 ExecStartPre=-/usr/bin/docker kill ai-provider
 ExecStartPre=-/usr/bin/docker rm ai-provider
-ExecStart=/usr/bin/docker compose -f /opt/ai-provider-service/docker-compose.yml up -d
-ExecStop=/usr/bin/docker compose -f /opt/ai-provider-service/docker-compose.yml down
-ExecReload=/usr/bin/docker compose -f /opt/ai-provider-service/docker-compose.yml restart
+ExecStart=/usr/bin/docker compose -f /opt/ai-provider-service/docker-compose.yml -f /opt/ai-provider-service/docker-compose.override.yml up -d --no-build --pull never ai-provider
+ExecStop=/usr/bin/docker compose -f /opt/ai-provider-service/docker-compose.yml -f /opt/ai-provider-service/docker-compose.override.yml down
+ExecReload=/usr/bin/docker compose -f /opt/ai-provider-service/docker-compose.yml -f /opt/ai-provider-service/docker-compose.override.yml restart ai-provider
 Restart=no
 
 # docker compose up -d ist asynchron; der Container läuft als eigener

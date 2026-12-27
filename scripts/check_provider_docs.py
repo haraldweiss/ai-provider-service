@@ -22,10 +22,6 @@ SOURCES = [
      'format': 'html', 'anchor': 'pricing', 'pricing': True},
     {'id': 'opencode-inference', 'url': 'https://opencode.ai/docs/console/api/inference/',
      'format': 'html', 'anchor': '/inference/openai/v1'},
-    {'id': 'cline-auth', 'url': 'https://docs.cline.bot/api/authentication.md',
-     'format': 'markdown', 'anchor': 'authorization'},
-    {'id': 'cline-models', 'url': 'https://docs.cline.bot/api/models.md',
-     'format': 'markdown', 'anchor': 'provider/model-name'},
     {'id': 'openai', 'url': 'https://developers.openai.com/api/reference/overview.md',
      'format': 'markdown', 'anchor': 'authorization'},
     {'id': 'claude', 'url': 'https://platform.claude.com/docs/en/api/overview.md',
@@ -40,6 +36,9 @@ SOURCES = [
      'format': 'markdown', 'anchor': '11434/api'},
     {'id': 'ollama-auth', 'url': 'https://docs.ollama.com/api/authentication.md',
      'format': 'markdown', 'anchor': 'authentication'},
+]
+# Retained for deliberate reactivation; the collector only uses SOURCES.
+INACTIVE_SOURCES = [
     {'id': 'omlx', 'url': 'https://raw.githubusercontent.com/jundot/omlx/main/README.md',
      'format': 'markdown', 'anchor': '/v1/chat/completions'},
 ]

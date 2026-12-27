@@ -402,6 +402,17 @@ def chat_completions():
         }), 500
 
     result_data = result.get('result', {})
+    # Aliases and fallbacks can serve a different model from the request.
+    # Match the dispatcher's accounting priority and retain gateway prefixes.
+    served_model = next((value for value in (
+        result_data.get('balance_failover_model'), result_data.get('model'),
+        result.get('model'),
+    ) if isinstance(value, str) and value.strip()), None)
+    response_model = model
+    if served_model is not None:
+        served_provider = result.get('via') or provider_id
+        prefix = f'{served_provider}/'
+        response_model = served_model if served_model.startswith(prefix) else prefix + served_model
     text = _extract_response_text(result_data)
     finish_reason = _openai_finish_reason(result_data)
     tool_calls = _openai_tool_calls(result_data)
@@ -416,12 +427,12 @@ def chat_completions():
     if stream:
         def generate():
             # Role chunk (empty content, signals start)
-            chunk = _openai_stream_chunk(model, '')
+            chunk = _openai_stream_chunk(response_model, '')
             yield f'data: {json.dumps(chunk)}\n\n'
 
             # Content chunk (full response — backend is sync)
             if text:
-                content_chunk = _openai_stream_chunk(model, text)
+                content_chunk = _openai_stream_chunk(response_model, text)
                 yield f'data: {json.dumps(content_chunk)}\n\n'
 
             # Tool call chunks — one per call with incremental index
@@ -431,12 +442,12 @@ def chat_completions():
                     delta_call = dict(call)
                     delta_call['index'] = index
                     tool_chunk = _openai_stream_chunk(
-                        model, tool_calls=[delta_call],
+                        response_model, tool_calls=[delta_call],
                     )
                     yield f'data: {json.dumps(tool_chunk)}\n\n'
 
             # Final chunk with usage
-            finish = _openai_stream_chunk(model, '', finish_reason=finish_reason)
+            finish = _openai_stream_chunk(response_model, '', finish_reason=finish_reason)
             finish['usage'] = openai_usage
             yield f'data: {json.dumps(finish)}\n\n'
 
@@ -460,7 +471,7 @@ def chat_completions():
         'id': f'chatcmpl-{uuid.uuid4().hex[:12]}',
         'object': 'chat.completion',
         'created': int(time.time()),
-        'model': model,
+        'model': response_model,
         'choices': [{
             'index': 0,
             'message': message,

@@ -44,6 +44,8 @@ _live_models_cache: dict = {'ts': 0.0, 'models': []}
 
 class ClineClient(BaseClient):
     def __init__(self, config: dict):
+        if not Config.CLINE_ENABLED:
+            raise ValueError('Cline provider is disabled')
         self._api_key = config.get('api_key') or Config.CLINE_API_KEY
         if not self._api_key:
             raise ValueError("Cline: api_key erforderlich")
