@@ -57,6 +57,7 @@ If `user.email` is unset, empty, or contains `@anthropic` / `@example.com` — *
 - Tunnels are initiated **from each Mac**, not from the server: macOS `launchd` autossh agents (`com.wolfini.*tunnel`) connect to `opc@oracle-vm` with `-R 1143x:127.0.0.1:11434`. Each Mac self-monitors and restarts its own tunnel; the gateway has no control over them.
 - On oracle-vm a `socat` layer bridges the Docker gateway to the sshd reverse-forwards: `172.17.0.1:1143x → 127.0.0.1:1143x`. The container reaches Ollama at `172.17.0.1:1143x`.
 - ⚠️ launchd agents on the Macs must NOT log under `~/.ollama` — it's a symlink to an external SSD; an unmounted/TCC-blocked volume makes launchd fail the job with `EX_CONFIG (78)` (silent, no autossh start). Log to internal disk (`~/Library/Logs/…`). Self-monitors must restart via `launchctl kickstart -k`, not legacy `load/unload` (no-op on wedged jobs).
+- Each Mac runs one Ollama daemon via `com.wolfini.ollama-serve`; duplicate serving jobs (`sh.brew.ollama`, `com.haraldweiss.ollama`, `de.wolfini.ollama-env`, `com.wolfinisoftware.ollama-update`) are disabled. Runtime policy and task aliases live in `deploy/ollama/` (see `deploy/ollama/README.md`). `de.wolfinisoftware.ollama-autoupdate` (03:00 MacBook / 03:15 Mini) runs `~/bin/ai-provider-ollama-update.sh` and restarts only the canonical job when the Homebrew binary checksum changes. Do not leave `Ollama.app`'s bundled server running; it competes for `127.0.0.1:11434` (check the listener owner with `lsof` or use `[::1]`).
 - Never assume Ollama is available locally — always handle `ConnectionError` with fallback to next provider.
 
 ### 3.4 Provider health checks are async and non-blocking
@@ -421,6 +422,59 @@ If a sibling repo is touched in the same session (`wolfini_de_web`, `KI-Usage-Tr
 ---
 
 ## 7. Handoff zone
+
+### 2026-12-27 — Ollama hardware profiles and launchd consolidation
+
+- Owner request: review installed Ollama models on MacBook (M3 Max, 36 GB) and
+  Mac mini (M4 Pro, 24 GB) and optimize them for hardware, model size and task
+  fit. Branch `perf/ollama-hardware-profiles-20261227`; tracked assets in
+  `deploy/ollama/` (`profiles.json`, `update.sh`, `apply_runtime.py`,
+  `apply_profiles.py`, `README.md`). Existing source models, custom SOC system
+  prompts and model tags were preserved; no models were deleted.
+- Runtime applied on both Macs: canonical `com.wolfini.ollama-serve` with
+  `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=1`,
+  `OLLAMA_KEEP_ALIVE=10m`, `OLLAMA_CONTEXT_LENGTH=8192`,
+  `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`. Max-loaded was
+  reduced from the initial 2 to 1 after testing showed two large resident
+  models caused swap and 89–179 s cold loads on the MacBook; switching from
+  `macbook-reason` to `macbook-fast` then left only the fast model resident.
+- Duplicate jobs disabled/unloaded: MacBook `sh.brew.ollama`,
+  `com.haraldweiss.ollama`, `de.wolfini.ollama-env`; Mini `sh.brew.ollama`,
+  `com.wolfinisoftware.ollama-update`. `de.wolfinisoftware.ollama-autoupdate`
+  remains loaded with its original 03:00/03:15 schedule and now runs
+  `~/bin/ai-provider-ollama-update.sh`, which restarts only the canonical job
+  when the brew binary SHA changes.
+- `Ollama.app` was autostarted on both Macs since 2026-12-25; its bundled
+  server held IPv4 `127.0.0.1:11434` on the Mini and temporarily took the port
+  on the MacBook when the canonical service stopped, causing the first
+  MacBook apply to fail and roll back. Both app processes/servers were stopped
+  (none remain). `apply_runtime.py` now waits for bootout completion, retries
+  bootstrap, uses `http://[::1]:11434` and verifies the canonical PID owns the
+  listener via `lsof`. If `Ollama.app` relaunches at login, quit it/disable its
+  login item before applying or restarting Ollama.
+- Task aliases created from existing weights (verified parameters equal and
+  system/template preserved via `/api/show`):
+  MacBook `ollama/macbook-fast` (`llama3.1:8b-instruct-q5_K_M`),
+  `macbook-code` (`qwen3-coder`), `macbook-reason` (Qwen4 35B Q4_K_M),
+  `macbook-vision` (`qwen3.6`), `macbook-soc-detect`, `macbook-soc-analyst`;
+  Mini `ollama/mini-fast` (`qwen2.5`), `mini-code`
+  (`qwen2.5-coder:14b-instruct-q4_K_M`), `mini-reason`
+  (`qwen4-mini:ud-iq3-xxs`). All profiles are in `deploy/ollama/profiles.json`.
+- Verification: Python compile, `ruff`, `bash -n`, JSON validation passed; all
+  nine aliases respond `OK` via direct `/api/chat` (thinking models need
+  >24 prediction tokens), Mini Qwen4 resident 16.68 GB at 16384 context,
+  MacBook reason resident 22.2 GB at 32768 context / 67.3 s; gateway `/health`
+  `ok` (`ollama` healthy), container healthy 0 restarts; authenticated
+  `/v1/models` 435 total / 30 Ollama / all 9 aliases; gateway chat through
+  `ollama/macbook-fast:latest` and `ollama/mini-fast:latest` both `200`, `stop`,
+  content `OK`. No gateway code/image deploy or DB change was needed.
+- Backups (mode 0700, per Mac): latest runtime receipt/backups
+  `/Users/haraldweiss/Library/Application Support/ai-provider-service/ollama-backups/20261227T064101Z`
+  (MacBook) and `.../20261227T064103Z` (Mini); profiles backups
+  `.../profiles-20261227T063031Z` (MacBook) and `.../profiles-20261227T063036Z`
+  (Mini). Earlier rolled-back backups from the failed first attempts remain for
+  audit (`20261227T062906Z` MacBook, `20261227T062258Z` Mini). Rollback
+  procedure is documented in `deploy/ollama/README.md`.
 
 ### 2026-12-27 — Pi/Qwen4 context rejection and instruction archival
 
