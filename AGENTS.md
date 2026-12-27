@@ -22,7 +22,7 @@ If `user.email` is unset, empty, or contains `@anthropic` / `@example.com` — *
 - Single endpoint for consumer apps (Bewerbungstracker, loganonymizer) to access Claude, Ollama, OpenAI, Mammouth, Custom providers
 - Per-user config with Fernet-encrypted API keys, automatic fallback, SQLite-backed queue for offline resilience
 - Multi-Mac Ollama pool mode with predictive per-model routing
-- Deployed as a Docker container (`ai-provider`) on **oracle-vm** (Oracle Cloud, 92.5.18.29); three local Macs serve Ollama via reverse-SSH tunnels (the IONOS VPS is retired — see §3.3/§6)
+- Deployed as Docker container `ai-provider` on **oracle-vm** (Oracle Cloud, 92.5.18.29). The verified active Ollama pool uses MacBook/Mini WireGuard endpoints plus the Oracle-local backend; reverse-SSH details are retained as historical/fallback infrastructure (§3.3/§6). The IONOS VPS is retired.
 - **Python 3.11+** (Flask, SQLAlchemy, Flask-CORS), SQLite, gunicorn + systemd
 
 ---
@@ -45,7 +45,14 @@ If `user.email` is unset, empty, or contains `@anthropic` / `@example.com` — *
 - Live DB is `/app/data/storage.db` inside `ai-provider`, backed by the host bind mount `/opt/ai-provider-data` → `/app/data` (effective Compose runtime verified 2026-12-01).
 - Never reference a hardcoded path — use config from env or `app.config`.
 
-### 3.3 HTTP calls to Ollama Macs go through reverse-SSH tunnels
+### 3.3 HTTP calls to Ollama Macs use the configured private transport
+
+- Verified 2026-12-27: the production pool currently uses WireGuard endpoints
+  `http://10.10.0.4:11434` (MacBook), `http://10.10.0.2:11434` (Mini), plus
+  `http://host.docker.internal:11441` (Oracle-local). Preserve these configured
+  routes; the reverse-SSH setup below is historical/fallback infrastructure,
+  not evidence that every legacy port is currently listening.
+
 - Three Macs serve Ollama, each tunnelled to a distinct oracle-vm port: **11434** (MacBook), **11435** (Mac mini), **11440** (Mac Studio / Michael).
 - Tunnels are initiated **from each Mac**, not from the server: macOS `launchd` autossh agents (`com.wolfini.*tunnel`) connect to `opc@oracle-vm` with `-R 1143x:127.0.0.1:11434`. Each Mac self-monitors and restarts its own tunnel; the gateway has no control over them.
 - On oracle-vm a `socat` layer bridges the Docker gateway to the sshd reverse-forwards: `172.17.0.1:1143x → 127.0.0.1:1143x`. The container reaches Ollama at `172.17.0.1:1143x`.
@@ -311,6 +318,9 @@ When touching pool routing:
   oversized system instructions must be reduced at the source: conversation
   compaction cannot shrink injected AGENTS.md history. Keep the 65536-token
   allocation cap; do not raise it blindly on memory-constrained Macs.
+- Production uses `OLLAMA_TIMEOUT=170` after the 2026-12-27 Qwen4/Pi check:
+  a cold 57138-token request needed 162.8 s (68.98 s load + 93.59 s prefill).
+  This stays below the 180 s gunicorn budget; short health checks are unchanged.
 - `OLLAMA_TIMEOUT` (env) / `config['timeout']` raise the per-call budget (default
   120 s) and **must stay below the gunicorn `--timeout` (180 s)**.
 
@@ -401,7 +411,7 @@ If a sibling repo is touched in the same session (`wolfini_de_web`, `KI-Usage-Tr
 | Logs | `docker logs ai-provider` (no `/var/log/ai-provider`; `journalctl -u ai-provider-bridge`/`openai-proxy` for the helpers) |
 | Restart | `cd /opt/ai-provider-service && sudo docker compose up -d --force-recreate ai-provider` after building the SHA-tagged image. `sudo` is required because `/etc/ai-provider/ai-provider.env` is root-owned/600. Plain `docker restart ai-provider` does **not** reread env changes. |
 | DB | SQLite `/app/data/storage.db`, backed by host bind `/opt/ai-provider-data` → `/app/data`; host database `/opt/ai-provider-data/storage.db` |
-| Ollama tunnels | macOS `launchd` autossh on 3 Macs → `opc@oracle-vm` + host/Compose bridge (see §3.3). Current container env uses `host.docker.internal` endpoints, including ports `11441`, `11434`, and `11440`. Server check: `ss -tln \| grep 1144\\|1143` and `curl 127.0.0.1:<port>/api/tags` |
+| Ollama pool / legacy tunnels | Active container routes (verified 2026-12-27): `http://10.10.0.4:11434` (MacBook), `http://10.10.0.2:11434` (Mini), `http://host.docker.internal:11441` (Oracle-local). Check `/api/tags` on the configured endpoint. Legacy macOS autossh/socat ports 11434/11435/11440 are historical/fallback; listening on those ports is not a health requirement for the active WireGuard routes (§3.3). |
 | Vault | `VAULT_PATH=/app/data/vault` (container env; `MEMORY_ENABLED=true`). Cache; regen via `flask vault-render --rebuild` inside the container. |
 | Timers | Host: `wolfini-daily-roundup.timer` (daily ~04:02 GMT), plus `ai-provider-summary.timer` (nightly 02:30 UTC, `flask summary-job --period=day --yesterday`) and `ai-provider-vault-render.timer` (2 min after boot, then every 10 min, `flask vault-render --check-stale`) — both run `docker exec ai-provider …` against the container and log to the journal only (re-added 2026-10-12; the IONOS originals died with that host). Host root crontab (oracle-vm) also runs daily jobs against the container: `0 5` `flask refresh-free-models`, `0 6` `flask update-zai-pricing`, Cline catalog polling removed 2026-12-17 after owner disablement (the legacy `30 6` `flask check-provider-docs` entry is superseded by the host documentation monitor below). Server repo git fetch needs `sudo` (pack-object permission quirk); use `sudo git fetch origin && git merge --ff-only origin/main`. |
 | Apache | Host `httpd` reverse-proxies `:8767` → `ai-admin.wolfinisoftware.de` and `ai-provider-service.wolfinisoftware.de/` (`/etc/httpd/conf.d/`) |
@@ -426,7 +436,7 @@ If a sibling repo is touched in the same session (`wolfini_de_web`, `KI-Usage-Tr
   and recognizes the new message. The maintained/installed Pi extension gives
   this exact model 65536 context tokens, keeping 4096 reply tokens.
 - Owner approved lossless archival in sibling
-  [wolfini_de_web branch](https://github.com/haraldweiss/wolfini_de_web/tree/fix/pi-qwen-context-20261227):
+  [wolfini_de_web PR #309](https://github.com/haraldweiss/wolfini_de_web/pull/309):
   all 255 records remain exact in AGENTS-history.md, headings/links move to a
   separate index, current rules/procedures and CLAUDE.md symlink remain intact.
   Replay of the recorded Pi system plus all 67 tools: local Mistral tokenizer
@@ -436,11 +446,39 @@ If a sibling repo is touched in the same session (`wolfini_de_web`, `KI-Usage-Tr
   (`PYTHON_DOTENV_DISABLED=1`): 760 passed, 86.76% coverage. With the developer
   .env loaded, the existing worker shutdown test waits for live health calls
   and fails its 3-second join; clean baseline passes 751 tests/86.70%.
-- Live model was absent at investigation time (direct native chat 404).
-  Owner authorized reinstall and end-to-end testing; rollout evidence follows
-  when complete. No container hotfix was used. `skill_manage view` unavailable;
-  used project workflow, systematic debugging, TDD, verification, instruction
-  maintenance and code-review skills.
+- [Gateway PR #114](https://github.com/haraldweiss/ai-provider-service/pull/114)
+  merged after all CI checks passed. Built natively using build.sh from ea5f184;
+  deployed image sha256:887d03437ecf25bd8745740ce6da6aeb6bc0c5ffa4c0ecf706141c45624d800a.
+  Crypto/backend gates, pip check, network-isolated boot/health/providers canary
+  passed. Production healthy, zero restarts; application env/runtime preserved,
+  SQLite quick_check=ok. Rollback image before-qwen-20261227; private backup
+  /root/ai-provider-qwen-20261227T053153Z/ (no DB restore for an image rollback).
+- Owner-authorized model reinstall completed. Direct short probe and public
+  gateway both returned ROUTE_OK. Direct reduced full Pi system plus all 67
+  tools: HTTP 200, 57138 input tokens, ROUTE_OK, 162.8 s cold (68.98 s load,
+  93.59 s prefill). Original oversized prompt against the deployed gateway:
+  HTTP 400 in 2.2 s, safe context_length_exceeded with 280631/65536 tokens.
+- Production OLLAMA_TIMEOUT raised to 170 to cover that measured cold call;
+  container recreated, only this env field changed, image/runtime retained,
+  health healthy/zero restarts, live client timeout=170. Previous env retained
+  root-only under /root/ai-provider-qwen-timeout-20261227T053354Z/.
+- Hardware verified: MacBook M3 Max/36 GB; Mini M4 Pro/24 GB. Fresh-install
+  candidates and publisher evidence: [Qwen4 assessment](docs/qwen4-local-models-2026-12-27.md).
+  Mini now has qwen4-mini:ud-iq3-xxs (Unsloth IQ3_XXS, source revision
+  3260a77d6f04ad2a5b227b1915b6a1d148140fad). Registry pull rejected sharded
+  GGUF; downloaded/verified both published SHA-256 values, merged with existing
+  llama-gguf-split, imported via Ollama create. Defaults: context8192/reply4096.
+  Native MINI_OK HTTP200/4.07s; advertised gateway model HTTP200/31.68s with
+  MINI_OK; structured ping tool call HTTP200/21.70s, valid arguments, no tool
+  executed. Native resident size 16674445064 bytes (~15.5GiB) at context8192.
+  This is text/tools/thinking; no vision projector was imported. Both temporary
+  shards + merged copy removed (57.47GB), independent Ollama blob retained;
+  source receipt/Modelfile/log remain in Mini Library/Caches/ai-provider-qwen4-mini-20261227/.
+- Stable public full Pi replay: HTTP 200, actual Ollama model, 57137 prompt +
+  29 completion tokens, ROUTE_OK, 149.33 s. No tools executed. This exceeds the
+  previous 120-second default and confirms the 170-second production budget.
+- `skill_manage view` unavailable; used project workflow, systematic debugging,
+  TDD, verification, instruction maintenance and independent code reviews.
 
 ### 2026-11-26 — OpenRouter documentation alert: SDK-specific base URL
 
