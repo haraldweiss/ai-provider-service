@@ -671,6 +671,20 @@ Kleinere Macs (z.B. M4 mini mit 24 GB unified memory) sollten reduzierte
   auf 32 GB+ vom q5 (10 GB). Schon ein GB Headroom entscheidet zwischen
   3-7s/Call und 60-90s/Call (swap-death).
 
+Die konkrete Konfiguration für MacBook (M3 Max/36 GB) und Mac mini (M4 Pro/24 GB)
+liegt versioniert in `deploy/ollama/` (`profiles.json`, `apply_runtime.py`,
+`apply_profiles.py`, `update.sh`, `README.md`). Auf beiden läuft nur der
+kanonische LaunchAgent `com.wolfini.ollama-serve` mit
+`OLLAMA_NUM_PARALLEL=1`, `OLLAMA_MAX_LOADED_MODELS=1`,
+`OLLAMA_KEEP_ALIVE=10m`, `OLLAMA_CONTEXT_LENGTH=8192`,
+`OLLAMA_FLASH_ATTENTION=1` und `OLLAMA_KV_CACHE_TYPE=q8_0`; doppelte
+Ollama-Jobs und der gebündelte `Ollama.app`-Server dürfen nicht parallel
+laufen. Task-Aliase ohne neue Gewichte:
+`ollama/macbook-fast|code|reason|vision|soc-detect|soc-analyst` sowie
+`ollama/mini-fast|code|reason` (Details, Installation, Verifikation und
+Rollback in `deploy/ollama/README.md`). Bestehende Modellnamen bleiben gültig;
+neue Aliase erscheinen automatisch in `/v1/models`.
+
 ## LLM-Tracing (OpenTelemetry → Arize Phoenix)
 
 Tracing ist **optional** und standardmäßig aus: ohne `OTEL_EXPORTER_OTLP_ENDPOINT`
