@@ -11,6 +11,15 @@ Der frühere LiteLLM-/Postgres-Stack ist stillgelegt; die zugehörigen Quadlets
 sind nur noch [nicht installierbare Archivbeispiele](deploy/open-webui/README.md).
 Die aktuelle Open-WebUI-Betriebsanleitung ist dort verlinkt.
 
+## Branch protection and Dependabot
+
+Verified 2026-12-29: active [ruleset 16773690](https://github.com/haraldweiss/ai-provider-service/rules/16773690)
+targets only `refs/heads/main`, preventing deletion and non-fast-forward pushes.
+It has no bypass actors. Dependabot update branches are outside that scope, so
+their automatic rebases do not require a ruleset exception or global bot bypass.
+The pip and GitHub Actions update configurations do not disable rebasing.
+This verifies the configured rules; no live bot rebase was triggered by the audit.
+
 ## Features
 
 - **Provider integrations** (Cline and oMLX disabled by default; see notes below): Claude, Ollama, oMLX, OpenAI, Mammouth, Custom (OpenAI-kompatibel), opencode.ai (Zen), opencode.ai (Go), z.ai (GLM), Cline (api.cline.bot)
